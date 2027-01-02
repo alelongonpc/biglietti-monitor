@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biglietti Monitor V2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1a1d23;--mut:#6b7280;--line:#e5e7eb;--ok:#15803d;--warn:#b45309;--warnf:#eab308;--bad:#b91c1c;--acc:#2563eb;--okbg:#dcfce7;--warnbg:#fef3c7;--badbg:#fee2e2;--sell:#16a34a;--near:#0891b2;--occ:#1d8fe6;--blk:#ea8a1a;--aff:#7c3aed;--lib:#9ca3af;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0f1217;--card:#181c23;--ink:#e8eaed;--mut:#9aa3af;--line:#2a303a;--ok:#4ade80;--warn:#fbbf24;--warnf:#fbbf24;--bad:#f87171;--acc:#60a5fa;--okbg:#14301f;--warnbg:#3a2a0c;--badbg:#3b1616;--sell:#22c55e;--near:#22d3ee;--occ:#1d8fe6;--blk:#f7963a;--aff:#b794f6;--lib:#5f6875;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:0}h2{font-size:16px;margin:28px 0 10px}
+.sub{color:var(--mut);font-size:13px;margin-top:2px}
+.fl{display:inline-flex;align-items:center}.ph{display:none}
+.capn{color:#6b7280;font-weight:400}:root[data-theme="dark"] .capn{color:#8b94a1} /* capienza: dato ripetuto, meno evidente del totale accanto */
+.occ{display:flex;justify-content:flex-end;gap:0 10px;margin-top:2px;font-size:12px;color:var(--mut);white-space:nowrap}
+.ic{width:1em;height:1em;vertical-align:-.12em;margin-right:3px;color:var(--occ)}.ic.blk{color:var(--blk)}
+.bar i.b2{background:var(--blk)}
+.ic.aff{color:var(--aff)}.ic.q{width:1.72em;height:1.5em;vertical-align:-.2em}
+.tip{all:unset;cursor:help;white-space:nowrap;border-radius:3px}.tip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.tip.late{color:var(--blk);font-weight:600}
+#tipbox{position:fixed;z-index:50;max-width:min(290px,calc(100vw - 20px));padding:9px 11px;border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--mut);font-size:13px;line-height:1.4;font-weight:400;box-shadow:0 6px 20px #0005;pointer-events:none}#tipbox[hidden]{display:none}
+/* pagina Statistiche: prende il posto di tabella e grafici */
+body.stat-on main>:not(.top):not(#upd):not(#ageline):not(#stat){display:none}body.stat-on #promoBtn{display:none}
+#stat{margin-top:18px}#stat[hidden]{display:none}
+.sthead{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}.sthead h2{margin:0;font-size:22px;flex:none}.sthead .stf{flex:1 1 200px;color:var(--mut);font-size:14px}.sthead .stf b{color:var(--ink)}
+.sthead .btn,#statBtn:not([hidden]){display:inline-flex;align-items:center;gap:6px}
+.stpan{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin-bottom:12px}.stpan[hidden]{display:none}.stpan label{font-size:12px;color:var(--mut);display:grid;gap:3px;flex:1 1 200px;max-width:320px}
+.stgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.stgrid .wide{grid-column:1/-1}
+.stc h3{font-size:16px;margin:0}.stc .sub{margin:2px 0 12px;line-height:1.4}.stc .nota{margin:12px 0 0}
+.stk{grid-template-columns:repeat(3,minmax(0,1fr))}
+.str{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;margin:0 0 11px;font-size:14px}.str:last-of-type{margin-bottom:0}.str .v{text-align:right;font-weight:600;white-space:nowrap}.str .v small{font-weight:400;color:var(--mut);font-size:12px;margin-right:6px}.str .no{color:var(--mut);font-weight:400;font-size:13px}
+.str .sbar{grid-column:1/-1;height:12px;background:var(--line);border-radius:3px;overflow:hidden}.str .sbar i{display:block;height:100%;background:var(--occ);border-radius:0 3px 3px 0}.str.sel>span:first-child{font-weight:700}.str.dim{opacity:.55}
+.stq{display:flex;gap:2px;height:46px}.stq i{font-style:normal;font-weight:600;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden}.stq i:nth-child(1){background:#b5d4f4;color:#0c447c}.stq i:nth-child(2){background:#85b7eb;color:#042c53}.stq i:nth-child(3){background:#185fa5;color:#fff}
+.stq i:first-child{border-radius:4px 0 0 4px}.stq i:last-child{border-radius:0 4px 4px 0}
+.stl{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:13px}.stl i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.stw{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:170px}.stw div{display:grid;grid-template-rows:1fr auto;gap:4px;text-align:center;font-size:12px;color:var(--mut);min-width:0}.stw .col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.stw b{color:var(--ink);font-size:13px}.stw .col i{width:min(100%,38px);background:var(--occ);border-radius:4px 4px 0 0;min-height:2px}.stw .we .col i{background:#878787}
+.stg{grid-template-columns:repeat(15,1fr);gap:3px}.stx{margin:4px 0 0;text-align:center;font-size:12px;color:var(--mut)}
+.stavv{display:flex;gap:7px;align-items:flex-start;margin:10px 0 0;font-size:13px;line-height:1.4;color:var(--warn)}
+.stavv svg{flex:none;margin-top:2px}.str+.stavv{margin-bottom:10px}
+.stno{padding:14px;border-radius:8px;background:var(--bg);color:var(--mut);font-size:14px;margin:0}
+@media screen and (max-width:640px){.stgrid{grid-template-columns:minmax(0,1fr);gap:10px}.stk{gap:6px}.stg b{font-size:11px}.stg{gap:2px}.stpan label{max-width:none}}
+@media print{#tipbox{display:none}}
+.zbar{display:flex;align-items:center;gap:6px;margin-top:8px}.zbar .btn{padding:4px 0;width:36px;flex:none;text-align:center;font-size:16px;line-height:1.3}
+.ztrack{flex:1;min-width:40px;height:26px;position:relative;touch-action:none;cursor:pointer}.ztrack::before{content:'';position:absolute;inset:10px 0;border-radius:3px;background:var(--line)}
+.zthumb{position:absolute;top:6px;height:14px;border-radius:7px;background:var(--mut);cursor:grab}.zoomed .zthumb{background:var(--acc)}
+.zinfo{text-align:center;min-height:18px}.zchart{touch-action:pan-y}.zoomed .zchart{cursor:grab}.zchart.drag{cursor:grabbing}
+.mapb,.verb{all:unset;cursor:pointer;color:var(--acc);border-radius:3px}/* icona della mappa prima del titolo: l'area da toccare e' piu' grande dell'icona */
+.tt{display:flex;align-items:flex-start}.tt>div{min-width:0;flex:1}.mapb{flex:none;box-sizing:border-box;width:38px;min-height:42px;margin:-8px 4px -8px -8px;display:flex;align-items:center;justify-content:center;align-self:stretch;border-radius:8px}.mapb svg{width:20px;height:20px}button.mapb:hover{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.mapb:focus-visible,.verb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.vrow{display:inline-flex;align-items:baseline;gap:8px;vertical-align:middle;white-space:nowrap;font-size:12px;line-height:18px}.vrow .tag,.verb{font-size:12px;line-height:18px;vertical-align:baseline;margin:0;position:static}.verb{text-decoration:underline;text-underline-offset:2px;font-weight:400}.verb[hidden]{display:none}
+dialog.pop{width:min(720px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}dialog.pop::backdrop{background:#000a}
+.pop header{position:sticky;top:0;z-index:1;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 14px;background:var(--card);border-bottom:1px solid var(--line)}.pop header b{font-size:16px}.pop header .btn{flex:none;padding:4px 11px}
+.pop header{flex-wrap:wrap}.pop header>div:not(.mnav):not(.ist){flex:1;min-width:0}.mnav{display:flex;gap:6px;flex:none}.pop .mnav .btn,.pop .pclose{width:40px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center}.ist{flex:1 0 100%;font-size:13px;line-height:1.5;color:var(--mut)}.ist a{color:var(--acc);text-underline-offset:2px}.ist .wlogo{height:17px;width:54px;margin:0 2px 0 0;vertical-align:-3px}
+.popb{padding:10px 14px 16px}
+/* mappa: bordo superiore ad altezza fissa, cosi' le frecce restano nello stesso punto (utente, 2027-01-02) */
+dialog.pop.mapd{margin-top:48px;max-height:calc(100dvh - 72px)}.mapd .mnav,.mapd .pclose{align-self:flex-start}.mappe .maph:first-child{margin-top:4px}.tch{display:none}@media (pointer:coarse){.tch{display:inline}}
+.seats{display:block;width:100%;height:auto;margin:auto}.seats text{fill:var(--mut);font-size:5px;text-anchor:middle}.seats .free{fill:none;stroke:var(--lib);stroke-width:.8}.seats .so{color:var(--occ)}.seats .sb{color:var(--blk)}.seats .sa{color:var(--aff)}
+.mapleg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}.mapleg .fr{display:inline-block;width:10px;height:10px;border:1.5px solid var(--lib);border-radius:50%;margin-right:5px}
+.maph{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 4px;text-align:center}
+.vlog h3{font-size:15px;margin:18px 0 2px}.vlog h3:first-child{margin-top:4px}.vlog ul{margin:6px 0 0;padding-left:18px}.vlog li{margin:5px 0;font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
+.kpi,.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:12px}
+.alert{border-left:4px solid var(--bad);margin-bottom:8px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.alert.warn{border-left-color:var(--warnf)}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.tag.bad{background:var(--badbg);color:var(--bad)}.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.ok{background:var(--okbg);color:var(--ok)}
+.tablewrap{overflow:clip;background:var(--card);border:1px solid var(--line);border-radius:10px}
+/* intestazioni fisse in alto durante lo scorrimento (overflow:clip non crea un'area di scorrimento, quindi sticky funziona sulla pagina) */
+.tablewrap thead th{position:sticky;top:0;z-index:3;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mut);font-weight:600;cursor:pointer;user-select:none}
+tr:last-child td{border-bottom:0}tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg)}
+.bar{height:8px;width:110px;background:var(--line);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:8px}
+.bar i{display:inline-block;vertical-align:top;height:100%;background:var(--occ)}
+select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.chart{position:relative;height:320px}
+.aggtools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.aggtools .btn{white-space:nowrap}.aggtools .btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.aggnote{margin:8px 0 0}
+tr.empty td{padding:22px 16px;text-align:center;white-space:normal}tr.empty .sub{margin-top:4px}.hintlink{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+tr.open td{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+tr.detail td{padding:10px 12px;cursor:default;box-shadow:none!important}tr.detail .chart{height:260px}.dwrap{position:sticky;left:0}
+.winsep{width:14px}.ev{columns:2;margin:8px 0 0;padding-left:22px;font-size:12px;color:var(--mut)}.ev:empty{display:none}
+.num{text-align:right}
+/* tabella principale: i titoli lunghi vanno a capo, così tutte le colonne restano visibili; su schermi medi colonne più compatte */
+@media screen and (min-width:641px){#rows td:first-child{white-space:normal;min-width:170px}}
+@media screen and (min-width:641px) and (max-width:1100px){th,td{padding:8px 8px}.bar{width:70px}#rows td:nth-child(2){white-space:normal;min-width:100px}}
+@media screen and (min-width:641px) and (max-width:1000px){th[data-k=d7],#rows td.d7{display:none}html .dk{display:none}html .mb{display:inline}html table{min-width:0}html #rows td.sold .dk{display:inline}html #rows td.sold .mb{display:none}}
+@media screen and (min-width:641px) and (max-width:780px){html .hm{display:none}} /* finestre molto strette: colonne come sul telefono (senza Giorni, Capienza, Ultimi 7 gg) */ /* finestre strette: come sul telefono, senza "Ultimi 7 gg" e con sale, date e intestazioni in forma breve */
+.err{color:var(--bad)}
+.legend{font-size:12px;font-weight:400;color:var(--mut)}
+.sw{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin:0 6px 0 14px;border-radius:3px}
+.legend .sw:first-child{margin-left:0}
+.sw.bad,tr.bad td:first-child{--c:var(--bad)}.sw.warn,tr.warn td:first-child{--c:var(--warnf)}
+.sw{background:var(--c)}
+tr.bad td:first-child,tr.warn td:first-child{box-shadow:inset 3px 0 0 var(--c)}
+.filters{display:flex;flex-direction:column;gap:8px;margin:20px 0 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 6%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 28%,var(--line))}
+.frow,.frow2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.frow select{flex:none}.f-space{width:215px}.f-per{width:180px}.f-stato{width:165px}.f-cat{width:175px}
+.f-reset{flex:none}
+.frow2 .btn{flex:none}.f-past{margin-left:auto}.f-past[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.opt{position:relative}.opt summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;min-width:40px}.opt summary::-webkit-details-marker{display:none}.opt[open] summary{border-color:var(--acc);color:var(--acc)}
+.optp{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:270px;padding:12px;border-radius:10px;background:var(--card);border:1px solid var(--mut);box-shadow:0 8px 24px #0006;display:flex;flex-direction:column;gap:10px}.optp .btn{justify-content:flex-start}
+.btn{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--acc)}.btn:disabled{opacity:.45;cursor:default}
+.sw.sell,tr.sell td:first-child{--c:var(--sell)}.sw.near,tr.near td:first-child{--c:var(--near)}
+tr.sell td:first-child,tr.near td:first-child{box-shadow:inset 3px 0 0 var(--c)}
+.tag.sell{background:color-mix(in srgb,var(--sell) 18%,transparent);color:var(--sell)}.tag.near{background:color-mix(in srgb,var(--near) 18%,transparent);color:var(--near)}
+.esa{color:var(--sell);font-weight:600}
+.age{font-weight:600}.age.ok{color:var(--ok)}.age.warn{color:var(--warn)}.age.bad{color:var(--bad)}
+#ageline{margin-top:4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+a.btn{text-decoration:none;font-size:13px;padding:3px 10px}
+body.locked main{display:none}body:not(.locked) #gate{display:none}
+#gateForm{visibility:hidden}
+#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+#gateForm{display:flex;flex-direction:column;gap:10px;width:100%;max-width:320px}
+#gateForm input[type=password]{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#gateForm label{display:flex;gap:6px;align-items:center}
+.wlogo{height:1.25em;width:auto;vertical-align:middle;margin:0 6px}
+:root:not([data-theme="dark"]) .wlogo{filter:invert(1) hue-rotate(180deg)} /* lettere bianche del logo -> nere, blu e arancio restano */
+.mb{display:none}
+.btn.xl{background:#217346;border-color:#217346;color:#fff;display:inline-flex;align-items:center;gap:6px;font-weight:600} /* verde Excel */
+.btn.xl:hover:not(:disabled){background:#185c37;border-color:#185c37}
+@media screen and (max-width:640px){
+  /* telefono: testo più leggibile (peso medio, nero pieno su bianco / bianco pieno su nero, grigi più scuri/chiari) */
+  :root{--ink:#000;--mut:#4b5563}:root[data-theme="dark"]{--ink:#fff;--mut:#cbd5e1}
+  body{font-weight:500}.legend{font-weight:500}
+  .arow{padding:6px 10px}
+  .dk{display:none}.mb{display:inline}.hm{display:none}.ph{display:inline}
+  .csv{display:none}
+  main{padding:12px 10px 40px}
+  h1{font-size:clamp(22px,6vw,30px)}
+  .kpis{grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+  .kpi{padding:8px 9px}.kpi b{font-size:19px}.kpi span{font-size:11px;line-height:1.2;display:block}
+  .filters,.frow,.frow2{display:contents}
+  .filters{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center}
+  .f-q{order:1}.f-space{order:2}.f-cat{order:3}.f-per{order:4}.f-stato{order:4}.f-count{order:5}.f-reset{order:6}.f-past{order:7}.opt{order:8}
+  .f-reset:disabled,.cw{display:none}
+  .frow2 .f-count{margin-right:0}.filters .legend{order:9;flex:1 1 100%;margin:2px 0 0}
+  .filters input{max-width:none;min-width:0;flex:1 1 100%}
+  .filters select,.f-space,.f-per,.f-cat,.f-stato{flex:1 1 calc(50% - 8px);width:auto;min-width:0;max-width:calc(50% - 4px)}
+  .filters{gap:5px}.filters .btn{font-size:12.5px;padding:6px 8px}.f-count{font-size:12px}
+  .tablewrap{overflow:visible;border-radius:8px}
+  table{min-width:0;width:100%;font-size:12.5px}
+  th,td{padding:7px 4px;white-space:normal}
+  td:first-child .sub{font-size:11px;line-height:1.3}
+  th{font-size:11px}
+  td:not(:first-child){white-space:nowrap}
+  td:first-child{padding-left:8px}
+  /* riga a due livelli allineati: 1) nome, data, posti/capienza, %  2) sala, occupati e bloccati, barra */
+  .hp{display:none}
+  #rows tr[data-id]>td{vertical-align:top;padding:9px 5px;line-height:18px}
+  th{padding-left:5px;padding-right:5px}#rows td:first-child,th:first-child{padding-left:10px}#rows td:last-child{padding-right:10px}
+  #rows td:first-child .sub{line-height:16px;margin-top:3px}
+  dialog.pop,dialog.pop.mapd{max-height:calc(100dvh - 110px)}dialog.pop.mapd{margin-top:55px}
+  /* mappa: teatro e data su una riga intera sotto il titolo; legenda su una riga */
+  .pop.mapd header{column-gap:12px;row-gap:5px}.pop.mapd header>div:not(.mnav):not(.ist){display:contents}.mapd header b{flex:1;min-width:0;align-self:center;line-height:1.25}.mapd header .sub{order:1;flex:1 0 100%;margin:0}.mapd .ist{order:2}.mapd .mapleg{gap:4px 10px;font-size:12.5px} /* sfondo libero sopra e sotto: si tocca per chiudere */
+  .pop header{gap:9px;padding:10px}
+  .mapb{width:36px;margin:-9px 2px -9px -10px}
+  .occ{font-size:11px;line-height:16px;gap:0 6px;margin-top:3px}.occ .ic{margin-right:2px}.occ>span+span{min-width:28px;text-align:left}
+  .fl{display:flex;justify-content:flex-end;align-items:flex-start;gap:5px}.fl>span:last-child{min-width:33px;text-align:right}
+  .fl .bar{display:flex;flex-direction:column-reverse;width:8px;height:37px;margin:0;border-radius:3px}.fl .bar i{width:100%!important;height:var(--p);flex:none}
+  .dd{display:block;font-weight:600}.mm{font-size:11px;line-height:16px;display:block;margin-top:3px;color:var(--mut)}#rows tr[data-id]>td:nth-child(3),th[data-k=start]{text-align:center}
+  th[data-k=fill]{text-align:right}
+}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.btn[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+/* PROMOZIONE spenta: nasconde urgenze, esaurito, colori e pannello */
+body.promo-off #soglieDet,body.promo-off #verificaDet,body.promo-off .kpi[data-st],body.promo-off .legend,body.promo-off .f-stato{display:none}
+body.promo-off tr.bad td:first-child,body.promo-off tr.warn td:first-child,body.promo-off tr.near td:first-child,body.promo-off tr.sell td:first-child{box-shadow:none}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+@media screen and (max-width:640px){.tools{gap:5px}.tools .btn{font-size:11.5px;padding:7px 6px;white-space:nowrap}#statBtn{gap:4px}}
+@media print{
+  :root,:root[data-theme]{--bg:#f6f7f9;--card:#fff;--ink:#1a1d23;--mut:#6b7280;--line:#e5e7eb;--ok:#15803d;--warn:#b45309;--warnf:#eab308;--bad:#b91c1c;--acc:#2563eb;--okbg:#dcfce7;--warnbg:#fef3c7;--badbg:#fee2e2;--sell:#16a34a;--near:#0891b2;--occ:#1d8fe6;--blk:#ea8a1a;--aff:#7c3aed;--lib:#9ca3af;color-scheme:light}
+  body{background:#fff;color:#000;font-size:12px}
+  main{max-width:none;padding:0}
+  .tools,.filters,#ageline a,#gate,.btn,.zbar,.mapb,.verb,dialog{display:none!important}
+  .card,.kpi,.tablewrap{box-shadow:none;break-inside:avoid}
+  .tablewrap{overflow:visible}table{min-width:0;font-size:11px}th,td{white-space:normal;padding:4px 6px}
+  thead{display:table-header-group}tr{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .chart{height:240px}.ev{columns:1}.wlogo{filter:invert(1) hue-rotate(180deg)}
+  h2{break-after:avoid}
+}
+.past td{opacity:.65}
+.filters input{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:140px;flex:1 1 160px}
+.kpi.link{cursor:pointer}.kpi.link:hover{border-color:var(--acc)}
+.kpi .info{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;margin-left:5px;border-radius:50%;border:1px solid var(--mut);background:none;color:var(--mut);font:italic 700 10px/1 Georgia,serif;cursor:pointer;vertical-align:1px}
+.kpi .infotxt{display:block;margin-top:6px;font-size:12px;color:var(--mut);line-height:1.35}.kpi .infotxt[hidden]{display:none}.kpi.open{grid-column:1/-1}
+.promo{margin-top:20px;padding:0}
+.promo summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none}
+.promo summary::before{content:'▸ ';color:var(--mut)}.promo[open] summary::before{content:'▾ '}
+.promo summary .tag{margin-left:6px}
+.promo h3{font-size:12px;color:var(--mut);margin:10px 14px 4px;text-transform:uppercase;letter-spacing:.04em;scroll-margin-top:12px}
+.arow{display:flex;gap:12px;align-items:center;padding:6px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.vwrap{overflow-x:auto;padding:0 14px 12px}.vt{min-width:0}.vt th{cursor:default}.vt th,.vt td{padding:6px 8px}.vt .num{text-align:right}
+.arow .t{flex:1 1 220px;min-width:0}.arow .sub{margin:0}
+</style>
+<script>try{var t=localStorage.getItem('aida_theme');if(t==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+</head>
+<body class="locked">
+<div id="gate"><form id="gateForm" autocomplete="off">
+  <h1>Biglietti Monitor <img class="wlogo" src="img/webtic.png" alt="Webtic"> <span class="tag warn ver">V.2</span></h1>
+  <p class="sub">Area riservata. Inserisci la password.</p>
+  <input id="gatePw" type="password" placeholder="Password" autocomplete="current-password" autofocus>
+  <button class="btn" type="submit">Entra</button>
+  <label class="sub"><input id="gateKeep" type="checkbox" checked> Ricorda su questo dispositivo</label>
+  <div id="gateErr" class="err"></div>
+</form></div>
+<main>
+  <div class="top"><h1>Biglietti Monitor <img class="wlogo" src="img/webtic.png" alt="Webtic"> <span class="vrow"><span class="tag warn ver">V.2</span><button id="verBtn" class="verb" type="button" hidden>version log</button></span></h1>
+    <div class="tools"><button id="statBtn" hidden class="btn" type="button" aria-pressed="false" title="Grafici e statistiche sui posti occupati"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M1 9h3v6H1zM6.500 5h3v10h-3zM12 1h3v14h-3z"/></svg> Statistiche</button>
+    <button id="themeBtn" class="btn" type="button" title="Cambia tema (il tema chiaro è pensato anche per la stampa)">☀ Tema chiaro</button>
+    <button id="promoBtn" class="btn" type="button" aria-pressed="false" title="Mostra o nasconde colori, segnalazioni e pannello Da promuovere">PROMOZIONE · OFF</button></div></div>
+  <div class="sub" id="upd">Caricamento…</div>
+  <div class="sub" id="ageline"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <section id="stat" hidden aria-label="Statistiche"></section>
+  <div class="filters">
+    <div class="frow">
+      <input id="fq" class="f-q" type="search" placeholder="Cerca spettacolo…" autocomplete="off">
+      <select id="fspace" class="f-space" aria-label="Spazio"><option value="">Tutti gli spazi</option></select>
+      <select id="fcat" class="f-cat" aria-label="Categoria"><option value="">Tutte le categorie</option><option value="prosa">Prosa e musica</option><option value="famiglie">Famiglie</option></select>
+      <select id="fper" class="f-per" aria-label="Periodo">
+      <option value="0">Tutti gli eventi</option><option value="7">Prossimi 7 giorni</option>
+      <option value="15">Prossimi 15 giorni</option><option value="30">Prossimi 30 giorni</option><option value="-1">Solo conclusi</option>
+    </select>
+      <select id="fstato" class="f-stato" aria-label="Stato"><option value="">Tutti gli stati</option><option value="bad">Da promuovere</option><option value="warn">Da monitorare</option><option value="near">Quasi esauriti</option><option value="sell">Esauriti</option></select>
+      <button id="freset" class="btn f-reset" type="button" title="Rimuovi tutti i filtri">✕ Filtri</button>
+    </div>
+    <div class="frow2">
+      <span class="sub f-count" id="fcount"></span>
+      <span class="legend"><i class="sw bad"></i>da promuovere <i class="sw warn"></i>da monitorare <i class="sw near"></i>quasi esaurito <i class="sw sell"></i>esaurito</span>
+      <input id="fpast" type="checkbox" hidden>
+      <button id="fpastB" class="btn f-past" type="button" aria-pressed="false">Mostra conclusi</button>
+      <details class="opt"><summary class="btn" title="Opzioni e download" aria-label="Opzioni e download"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.650 1.650 0 0 0 .33 1.820l.06.06a2 2 0 1 1-2.830 2.830l-.06-.06a1.650 1.650 0 0 0-2.820 1.170V21a2 2 0 1 1-4 0v-.09A1.650 1.650 0 0 0 7.180 19.730l-.06.06a2 2 0 1 1-2.830-2.830l.06-.06A1.650 1.650 0 0 0 3.090 14H3a2 2 0 1 1 0-4h.09A1.650 1.650 0 0 0 4.270 7.180l-.06-.06a2 2 0 1 1 2.830-2.830l.06.06A1.650 1.650 0 0 0 10 3.090V3a2 2 0 1 1 4 0v.09a1.650 1.650 0 0 0 2.820 1.180l.06-.06a2 2 0 1 1 2.830 2.830l-.06.06A1.650 1.650 0 0 0 20.910 10H21a2 2 0 1 1 0 4h-.09a1.650 1.650 0 0 0-1.510 1z"/></svg></summary>
+        <div class="optp"><button id="fexp" class="btn xl" type="button" title="La tabella con i filtri attivi, per Excel"><svg class="ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg> Scarica la tabella (CSV)</button>
+          <button id="fhist" class="btn xl" type="button" title="Tutte le misure nel tempo, per Excel"><svg class="ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg> Scarica lo storico (CSV)</button></div></details>
+    </div>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr id="thead"></tr></thead><tbody id="rows"></tbody>
+  </table></div>
+
+  <div id="filters2"></div>
+  <h2>Andamento vendite <span class="legend" id="aggInfo"></span></h2>
+  <div class="card">
+    <div class="aggtools"><button class="btn on" data-m="n" type="button">Posti</button><button class="btn" data-m="p" type="button">Riempimento %</button><span id="aggWin" style="display:contents"></span></div>
+    <div id="aggZ"></div>
+    <ol class="ev" id="aggEv"></ol>
+    <p class="sub aggnote" id="aggNote"></p>
+  </div>
+  <details class="card promo" id="soglieDet">
+    <summary>Soglie Promozione</summary>
+    <div id="soglieBox"></div>
+  </details>
+  <details class="card promo" id="verificaDet">
+    <summary>Verifica soglie</summary>
+    <div id="verificaBox"></div>
+  </details>
+  <p class="sub">Posti = occupati e bloccati su capienza (<span id="lgOcc"></span>occupati, <span id="lgBlk"></span>bloccati dal teatro: omaggi o prenotazioni di persona; stessi colori nella barra). Riempimento = (occupati + bloccati) ÷ posti totali.</p>
+</main>
+<script>
+const DAY=864e5;
+const APP_VERSION='V.2.3'; // unico punto da cambiare per le versioni future (V.3, V.4...)
+document.querySelectorAll('.ver').forEach(e=>e.textContent=APP_VERSION);document.title='Biglietti Monitor '+APP_VERSION;
+const WD=['DOM','LUN','MAR','MER','GIO','VEN','SAB'];
+const WDL=['dom','lun','mar','mer','gio','ven','sab']; // etichette del grafico: "sab 24 ott" su una riga, l'ora sotto
+const fmtD=s=>{const d=new Date(s);return `${WD[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}/${String(d.getFullYear()).slice(2)}`};
+const MES=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+const fmtM=s=>{const d=new Date(s);return `${d.getDate()} ${MES[d.getMonth()]}`};
+const SHORT_M={5619:'DIM',5140:'STIM','5389-73':'CASS','5389-153':'THIE','5140-3414':'CAMP','5619-293':'CORA'}; // sigle per lo schermo del telefono
+const SHORT={5619:'TEATRO DIM',5140:'TEATRO STIMATE','5389-73':'A. VIVALDI - CASSOLA','5389-153':'A. FONATO - THIENE','5140-3414':'TEATRO CAMPLOY','5619-293':'TEATRO CORALLO'};
+// In pagina si mostra sempre la SALA (luogo fisico), mai il codice Webtic (local_id): Webtic può raggruppare più sale sotto un solo codice.
+// screen_id -> chiave della sala (coincide con le chiavi di docs/soglie.json); Platea e Galleria di Stimate sono due schermi della stessa sala.
+// Una sala nuova non ancora elencata compare con il nome che le dà Webtic (campo "screen") e non viene mai accorpata sotto il codice.
+const SALA_KEY={233:'5619',1513:'5140',1514:'5140',73:'5389-73',153:'5389-153',3414:'5140-3414',293:'5619-293'};
+const skey=r=>SALA_KEY[r.screen_id]||(r.screen_id?r.local_id+'-'+r.screen_id:String(r.local_id));
+const spaceName=r=>SHORT[skey(r)]||(r.screen?r.screen.replace(/\s+(Platea|Galleria)$/i,'').toUpperCase():r.space);
+const DEF_ESA={esaurito:.98,quasi:.85};
+const esaFor=p=>soglie.spazi?.[p.skey]?.esaurimento||soglie.spazi?.[p.local_id]?.esaurimento||soglie.esaurimento||DEF_ESA;
+let promoOn=false;try{promoOn=localStorage.getItem('aida_promo')==='1'}catch(e){}
+const sectorParts=(p,all)=>{
+  if(p.sectors.length<2&&!all)return[];
+  const th=esaFor(p).esaurito,ps=p.sectors.map(x=>({n:x.name.replace(/^(Teatro|Auditorium)\s+\S+\s+/i,'')||'—',x,esa:x.sell>0&&x.sold/x.sell>=th}));
+  const mixed=ps.some(q=>q.esa)&&ps.some(q=>!q.esa);
+  return ps.map(q=>({esa:q.esa,txt:`${q.n} ${q.x.sold}/${q.x.sell}`+(promoOn?(q.esa?' esaurita':mixed?` (${q.x.sell-q.x.sold} liberi)`:''):'')}))};
+// icone: omino = occupato; divieto = bloccato (la stessa di "posto non disponibile" su Webtic)
+const IC_OCC='<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="4.6" r="3.1" fill="currentColor"/><path d="M2 14.5c0-3.3 2.6-5.3 6-5.3s6 2 6 5.3z" fill="currentColor"/></svg>';
+const IC_BLK='<svg class="ic blk" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.9a6.1 6.1 0 1 0 0 12.2A6.1 6.1 0 1 0 8 1.9zM3.7 12.3l8.6-8.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+// punto di domanda sopra l'icona, in alto a destra: "da capire" (bloccati o occupati comparsi insieme)
+const conQ=(svg,cls)=>`<svg class="ic q ${cls}" viewBox="0 0 23 20" aria-hidden="true"><g transform="translate(0 4)">${svg.replace(/^<svg[^>]*>|<\/svg>$/g,'')}</g><path d="M15.6 3.7c0-1.6 1.2-2.6 2.8-2.6s2.8 1 2.8 2.5c0 2-2.7 2.1-2.7 4.2M18.5 11v.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`;
+const IC_WAIT=conQ(IC_BLK,'blk'),IC_GRP=conQ(IC_OCC,'aff');
+const IC_AFF='<svg class="ic aff" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/></g></svg>';
+const gm=t=>new Date(t).toLocaleDateString('it-IT',{day:'numeric',month:'numeric'}),nPosti=n=>n==1?'1 posto':n+' posti';
+// etichetta con spiegazione a comparsa (mouse, tocco o tastiera)
+const tipHtml=(cls,body,txt)=>`<button type="button" class="tip ${cls}" data-tip="${txt.replace(/"/g,'&quot;')}">${body}</button>`;
+const occHtml=p=>{const a=p.sold?`<span title="Occupati">${IC_OCC}<span class="sr">occupati </span>${p.sold-p.blk}</span> <span title="Bloccati (non disponibili su Webtic)">${IC_BLK}<span class="sr">bloccati </span>${p.blk}</span>`:'';
+  const f=p.aff?tipHtml('',`${IC_AFF}<span class="sr">affidati </span>${p.aff}`,`${nPosti(p.aff)} affidati a un'altra biglietteria, che li vende per conto suo. Su Webtic risultano occupati: qui non sono contati, né tra gli occupati né tra i disponibili. Se un posto cambia stato su Webtic, esce da solo da questo numero.`):'';
+  return a||f?`<span class="occ">${a}${f}</span>`:''};
+const barHtml=p=>{const f=Math.round(p.fill*100),o=Math.round((p.sold-p.blk)/p.sellable*100);return`<span class="fl"><span class="bar"><i style="width:${o}%;--p:${o}%"></i><i class="b2" style="width:${f-o}%;--p:${f-o}%"></i></span><span>${f}%</span></span>`};
+const secTxt=(p,all)=>sectorParts(p,all).map(q=>q.txt).join(' · ');
+// blocchi comparsi insieme (scraper/posti.py): si chiudono da soli quando ogni posto diventa occupato o torna libero
+const waitHtml=p=>p.past?'':p.grp.map(g=>g.tipo=='bloccati'
+  ?tipHtml(p.days<=10?'late':'',`${IC_WAIT}${g.restano} da confermare`,`Il ${gm(g.ts)} sono stati bloccati ${g.n} posti insieme: forse un gruppo, forse omaggi. ${g.restano<g.n?`Di questi, ${g.restano} sono`:'Sono'} ancora bloccati, e già contati tra i bloccati. L'avviso sparisce da solo quando diventano occupati o tornano liberi.${p.days<=10?' Lo spettacolo è vicino: conviene chiedere al referente del teatro.':''}`)
+  :tipHtml('',`${IC_GRP}${g.restano} insieme`,`Il ${gm(g.ts)} ${nPosti(g.n)} liberi sono diventati occupati tutti insieme: forse un acquisto di gruppo, forse posti affidati a un'altra biglietteria. ${g.restano<g.n?`Di questi, ${g.restano} sono ancora occupati. `:''}Sono già contati tra gli occupati.`)).join(' ');
+const secHtml=p=>[secTxt(p),waitHtml(p)].filter(Boolean).join(' · '); // dato informativo, senza colori di stato
+// posti affidati ad altra biglietteria (docs/affidati.json): Webtic li segna venduti, qui si tolgono dai venduti
+let AFF={},GRP={},AFFS={};
+// quanti posti di una replica erano affidati a una certa scansione (la storia tiene conto di quelli usciti)
+const affN=(r)=>{const a=AFF[r.performance_id];if(!a||r.ts<a.dal)return 0;const h=(AFFS[r.performance_id]?.storia||[]).filter(x=>x[0]<=r.ts);return h.length?h[h.length-1][1]:a.posti};
+const statusOf=p=>p.urg==2?'bad':p.urg==1?'warn':p.sell||'';
+const STATUS_LBL={bad:'da promuovere',warn:'da monitorare',near:'quasi esaurito',sell:'esaurito','':''};
+const num=v=>v.toLocaleString('it-IT');
+// link alla pagina Webtic della replica (poi: Acquisto con carta di credito -> mappa posti)
+const wUrl=(p,pid)=>`https://www.webtic.it/app/shop?action=loadPerformance&localId=${p.local_id}&eventId=${p.event_id}&performanceId=${pid}`;
+function parseCSV(t){const [h,...ls]=t.trim().split(/\r?\n/);const k=h.split(',');
+  return ls.map(l=>{const r=[];let c='',q=false;for(const ch of l){if(ch=='"')q=!q;else if(ch==','&&!q){r.push(c);c=''}else c+=ch}r.push(c);
+    const o={};k.forEach((n,i)=>o[n]=r[i]);['total','sold','blocked','other','available'].forEach(n=>o[n]=+o[n]);
+    // venduti = tutti i posti non più disponibili (occupati + bloccati, cioè "non disponibili" su Webtic); blk tiene a parte i bloccati
+    o.blk=o.blocked+o.other;o.sold+=o.blk;o.blocked=0;o.other=0;return o})}
+const day=ts=>ts.slice(0,10);
+
+let allRows=[],shownRows=[];
+function download(name,header,lines){
+  const csv='\ufeff'+[header,...lines].map(r=>r.map(v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const dec=v=>String(v).replace('.',','),stamp=()=>new Date().toISOString().slice(0,10);
+function exportTable(){
+  const keep=(r)=>promoOn?r:r.filter((_,i)=>i!==10);
+  download(`vendite_tabella_${stamp()}.csv`,keep(['Spettacolo','Spazio','Data spettacolo','Stato','Giorni mancanti','Posti totali','Occupati + bloccati','Disponibili','Riempimento %','Occupati + bloccati ultimi 7 gg','Segnalazione','Settori','Categoria','Occupati','Bloccati']),
+    shownRows.map(p=>keep([p.title,p.space,p.start.replace('T',' ').slice(0,16),p.past?'concluso':'in programma',p.past?'':p.days,p.total,p.sold,p.available,
+      dec(Math.round(p.fill*1000)/10),p.past||p.d7==null?'':p.d7,STATUS_LBL[statusOf(p)],secTxt(p,true),CAT_LBL[p.cat],p.sold-p.blk,p.blk])))}
+function exportHistory(){
+  download(`vendite_storico_${stamp()}.csv`,['Data/ora controllo (UTC)','Spazio','Spettacolo','Data spettacolo','Settore','Posti totali','Occupati + bloccati','Disponibili','Riempimento %','Occupati','Bloccati'],
+    allRows.map(r=>[r.ts,spaceName(r),r.title,r.start.replace('T',' ').slice(0,16),r.screen||'',r.total,r.sold+(r.aff||0),r.available,
+      dec(Math.round((r.sold+(r.aff||0))/Math.max(r.total,1)*1000)/10),r.sold+(r.aff||0)-r.blk,r.blk]))} // dati grezzi: venduti come li dà Webtic
+document.getElementById('lgOcc').innerHTML=IC_OCC;document.getElementById('lgBlk').innerHTML=IC_BLK;
+// mappa della sala, disegnata solo all'apertura: piante da docs/data/mappe.json, stato dei posti dall'ultima scansione (docs/data/posti.json)
+let MAPPE={},POSTI={},VERS=[];
+const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mapPids=p=>p.past?[]:p.pids.filter(i=>POSTI.stato?.[i]&&MAPPE[POSTI.stato[i].sala]);
+const mapBtn=p=>p.past?'<span class="mapb"></span>':`<button type="button" class="mapb" data-k="${p.performance_id}" title="Mappa dei posti" aria-label="Mappa dei posti di ${escH(p.title)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.2h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><g fill="currentColor"><circle cx="3" cy="6.6" r="1.4"/><circle cx="8" cy="6.6" r="1.4"/><circle cx="13" cy="6.6" r="1.4"/><circle cx="3" cy="10.6" r="1.4"/><circle cx="8" cy="10.6" r="1.4"/><circle cx="13" cy="10.6" r="1.4"/><circle cx="5.5" cy="14.4" r="1.4"/><circle cx="10.5" cy="14.4" r="1.4"/></g></svg></button>`;
+const SETT={PT:'Platea',HA:'Galleria'},ST={so:'occupato',sb:'bloccato',sa:'affidato',free:'disponibile'};
+const icon=(s,cls)=>s.replace(/class="ic[^"]*"/,`class="${cls}"`);
+// eta' della mappa: ben visibile, perche' chi guarda Webtic in quel momento puo' trovare differenze
+const etaTxt=t=>{const h=(Date.now()-new Date(t))/36e5,o=Math.round(h),g=Math.floor(h/24);return h<1?"MENO DI UN'ORA FA":h<48?(o===1?"UN'ORA FA":o+' ORE FA'):g+' GIORNI FA'};
+function pop(title,sub,html,top=''){const d=document.createElement('dialog');d.className='pop';d.innerHTML=`<header><div><b>${title}</b><div class="sub">${sub}</div></div><button class="btn pclose" type="button" aria-label="Chiudi">✕</button>${top}</header><div class="popb">${html}</div>`;
+  document.body.appendChild(d);d.querySelector('.pclose').onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};d.onclose=()=>d.remove();hideTip();d.showModal();return d}
+function seatSvg(pid,nome,solo){const S=POSTI.stato[pid],M=MAPPE[S.sala].posti,A=new Set(S.a),B=new Set(S.b),F=new Set(POSTI.affidati?.[pid]?.id||[]),n={so:0,sb:0,sa:0,free:0};
+  const xs=M.map(m=>m[2]),ys=M.map(m=>m[1]),x0=Math.min(...xs),y0=Math.min(...ys),W=(Math.max(...xs)-x0+1)*10+16,H=(Math.max(...ys)-y0+1)*10+18;
+  const multi=new Set(M.map(m=>m[3])).size>1,rowLab={};
+  const g=M.map(([id,f,c,se])=>{const k=F.has(id)&&A.has(id)?'sa':A.has(id)?'so':B.has(id)?'sb':'free',x=(c-x0)*10+8,y=(f-y0)*10+16;n[k]++;if(solo&&f!==y0)return'';
+    const l=id.split('/')[0];rowLab[f]??=multi?l.slice(1):l;
+    const ic=k==='free'?`<circle class="free" cx="${x+5}" cy="${y+5}" r="3.4"/>`:`<g class="${k}"><rect x="${x}" y="${y}" width="10" height="10" fill="transparent"/><use href="#${pid}-${k}" x="${x+.6}" y="${y+.6}" width="8.8" height="8.8"/></g>`;
+    return`<g data-s="${escH(id)}" data-t="${k}"><title>${escH(id)} · ${ST[k]}</title>${ic}</g>`}).join('');
+  const sym=(k,s)=>`<symbol id="${pid}-${k}" viewBox="${s.match(/viewBox="([^"]+)"/)[1]}">${s.replace(/^<svg[^>]*>|<\/svg>$/g,'')}</symbol>`;
+  const labs=Object.entries(rowLab).map(([f,l])=>`<text x="3.5" y="${(f-y0)*10+22.8}">${escH(l)}</text><text x="${W-3.5}" y="${(f-y0)*10+22.8}">${escH(l)}</text>`).join('');
+  return{n,html:`${nome?`<div class="maph">${nome}</div>`:''}<svg class="seats" viewBox="0 0 ${W} ${H}" style="max-width:${W*2.3}px" role="img" aria-label="Mappa dei posti ${nome}"><defs>${sym('so',IC_OCC)+sym('sb',IC_BLK)+sym('sa',IC_AFF)}</defs><ellipse cx="${W/2}" cy="9" rx="${W/2-10}" ry="1.6" fill="var(--mut)" opacity=".6"/><text x="${W/2}" y="5.6">PALCOSCENICO</text>${g}${labs}</svg>`}}
+// una riga sola: eta' dell'istantanea e link a Webtic (utente, 2027-01-02); un link per settore quando Webtic li vende separati
+const wBox=(p,t)=>{const l=p.pids.map((i,k)=>{const m=MAPPE[POSTI.stato?.[i]?.sala],n=p.pids.length>1&&m?SETT[m.posti[0][3]]||'':'';
+    return`<a href="${wUrl(p,i)}" target="_blank" rel="noopener">${k?n||'Altro settore':`<img class="wlogo" src="img/webtic.png" alt=""> Controlla su Webtic per la situazione in tempo reale${n?': '+n:''}`}&nbsp;↗</a>`}).join(' · ');
+  return`<div class="ist">${t?`<span title="${escH(new Date(t).toLocaleString('it-IT',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))}">Istantanea di ${etaTxt(t).toLowerCase()}.</span> `:''}${l}</div>`};
+const tri=t=>`<p class="stavv"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.800 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"/><path d="M8 6v4M8 11.700v.6" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg><span>${t}</span></p>`;
+// sale la cui pianta su Webtic non corrisponde alla disposizione reale (Camploy: griglia 18x15, la sala ha file curve; utente, 2027-01-02)
+const PIANTA_IND=new Set(['5140-3414']);
+let ruota={x:0,t:0,fatto:false}; // gesto a due dita sul trackpad: un solo cambio per gesto, anche se l'inerzia continua
+// frecce: spettacolo in programma prima e dopo, nell'ordine della tabella (filtri compresi)
+function navMap(d,p){const L=shownRows.filter(x=>!x.past),i=L.indexOf(p),v=[i>0?L[i-1]:null,i>=0?L[i+1]:null],n=document.createElement('div');n.className='mnav';
+  n.innerHTML=v.map((x,k)=>`<button class="btn" type="button" ${x?`title="${k?'Seguente':'Precedente'}: ${escH(x.title)}"`:'disabled'} aria-label="Spettacolo ${k?'seguente':'precedente'}${x?': '+escH(x.title):''}"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="${k?'M6 2.5 11.5 8 6 13.5':'M10 2.5 4.5 8l5.5 5.500'}" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('');
+  const b=[...n.children],vai=k=>{if(!v[k])return;const y=openMap(v[k]),f=y.querySelectorAll('.mnav .btn')[k];(f.disabled?y.querySelector('.pclose'):f).focus();d.onclose=null;d.remove();
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)y.querySelectorAll('.seats').forEach(s=>s.animate([{transform:`translateX(${k?40:-40}px)`,opacity:.2},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'}))};b.forEach((x,k)=>x.onclick=()=>vai(k));
+  d.addEventListener('keydown',e=>{const k={ArrowLeft:0,ArrowRight:1}[e.key];if(k!=null){e.preventDefault();vai(k)}});d.querySelector('header').prepend(n);
+  // scorrimento di lato: dito verso sinistra = seguente. Non con due dita ne' con la pagina ingrandita (li' serve a spostarsi)
+  let s=null;d.addEventListener('touchstart',e=>{const t=e.touches[0];s=e.touches.length===1&&(window.visualViewport?.scale||1)<1.05?{x:t.clientX,y:t.clientY}:null},{passive:true});
+  d.addEventListener('touchcancel',()=>s=null);
+  d.addEventListener('touchend',e=>{if(!s)return;const t=e.changedTouches[0],x=t.clientX-s.x,y=t.clientY-s.y;s=null;if(Math.abs(x)>50&&Math.abs(x)>1.5*Math.abs(y))vai(x<0?1:0)});
+  d.addEventListener('wheel',e=>{if(e.ctrlKey||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();if(e.timeStamp-ruota.t>200)ruota={x:0,t:0,fatto:false};ruota.t=e.timeStamp;ruota.x+=e.deltaX;
+    if(!ruota.fatto&&Math.abs(ruota.x)>60){ruota.fatto=true;vai(ruota.x>0?1:0)}},{passive:false})}
+// si chiude toccando una zona vuota: non un pulsante, un testo o il blocco dei posti (un tocco fra due posti non deve chiudere)
+function vuoto(d,e){const t=e.target,x=e.clientX,y=e.clientY,in_=(r,m)=>x>=r.left-m&&x<=r.right+m&&y>=r.top-m&&y<=r.bottom+m;if(t.closest('button,a,[data-s]'))return false;
+  const w=document.createTreeWalker(t,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();){if(!n.data.trim())continue;const r=document.createRange();r.selectNodeContents(n);if([...r.getClientRects()].some(q=>in_(q,5)))return false}
+  return![...d.querySelectorAll('.seats')].some(s=>{const r=[...s.querySelectorAll('[data-s]')].map(g=>g.getBoundingClientRect());return in_({left:Math.min(...r.map(q=>q.left)),right:Math.max(...r.map(q=>q.right)),top:Math.min(...r.map(q=>q.top)),bottom:Math.max(...r.map(q=>q.bottom))},6)})}
+// prima fila di posti alla stessa altezza per tutti gli spettacoli (utente, 2027-01-02): vale la quota piu' bassa fra quelli in programma,
+// misurata una volta per larghezza dello schermo disegnando solo la prima fila di ogni mappa
+let quota={k:'',y:0};
+const primaFila=d=>d.querySelector('[data-s]').getBoundingClientRect().top-d.getBoundingClientRect().top+d.scrollTop;
+function quotaMappa(){const k=innerWidth+'|'+lastTs;if(quota.k!==k){const a=document.activeElement;let y=0;
+    perfs.filter(p=>mapPids(p).length).forEach(p=>{const d=openMap(p,true);y=Math.max(y,primaFila(d));d.onclose=null;d.remove()});quota={k,y};a?.focus?.({preventScroll:true})}
+  return quota.y}
+function openMap(p,solo){const Q=solo||!mapPids(p).length?0:quotaMappa(),ids=mapPids(p).sort((x,y)=>POSTI.stato[x].sala<POSTI.stato[y].sala?-1:1),sub=`${escH(p.space)} · <span style="white-space:nowrap">${fmtD(p.start)}</span>`;let d;
+  if(!ids.length)d=pop(escH(p.title),sub,'<p class="stno">La mappa di questo spettacolo non è ancora disponibile.</p>',wBox(p));
+  else{const v=ids.map(i=>seatSvg(i,ids.length>1?SETT[MAPPE[POSTI.stato[i].sala].posti[0][3]]||'':'',solo)),t={so:0,sb:0,sa:0,free:0};v.forEach(o=>Object.keys(t).forEach(k=>t[k]+=o.n[k]));
+    d=pop(escH(p.title),sub,`<div class="mapleg"><span>${IC_OCC}${t.so} occupati</span><span>${IC_BLK}${t.sb} bloccati</span>${t.sa?`<span>${IC_AFF}${t.sa} affidati</span>`:''}<span><i class="fr"></i>${t.free} disponibili</span></div>
+    <p class="sub mapsug"><span class="mapsel">Tocca un posto per sapere quale è.</span> Per chiudere, tocca una zona vuota.<span class="tch"> Scorri di lato per cambiare spettacolo.</span></p><div class="mappe">${v.map(o=>o.html).join('')}</div>${PIANTA_IND.has(p.skey)?tri('Pianta indicativa: è quella registrata su Webtic.'):''}`,wBox(p,ids.map(i=>POSTI.stato[i].ts||POSTI.ts).sort()[0]))}
+  d.classList.add('mapd');navMap(d,p);
+  if(Q){const s=d.querySelector('.mapsug'),m=d.querySelector('.mappe');s.style.minHeight=s.offsetHeight+'px';m.style.paddingTop=Math.max(0,Q-primaFila(d))+'px'} // la riga d'aiuto non si accorcia toccando un posto
+  d.onclick=e=>{const s=e.target.closest('[data-s]');if(s)d.querySelector('.mapsel').innerHTML=`Posto <b>${escH(s.dataset.s)}</b>: ${ST[s.dataset.t]}.`;else if(e.target===d||vuoto(d,e))d.close()};return d}
+// registro delle versioni (docs/versioni.json): cosa e' cambiato di proposito, per chi usa la pagina
+function openLog(){pop('Version log','Le modifiche volute, dalla più recente',`<div class="vlog">${VERS.map(v=>`<h3>${escH(v.versione)} <span class="sub">${escH(v.data)}</span></h3><ul>${v.modifiche.map(m=>`<li>${escH(m)}</li>`).join('')}</ul>`).join('')}</div>`)}
+// ---- STATISTICHE: solo posti occupati, mai i bloccati. Filtri propri e unici per tutta la pagina.
+const STAT_ON=false; // pagina nascosta (utente, 2027-01-02): true = ricompaiono pulsante e #statistiche
+const STMIN=3; // sotto questo numero di spettacoli i dati si mostrano con un'avvertenza
+let stF={space:'',cat:''},stPan=false;try{stF={...stF,...JSON.parse(localStorage.getItem('aida_stat')||'{}')}}catch(e){}
+const occN=r=>r.sold-r.blk;
+function statData(space,cat){
+  const inS=p=>!space||p.space===space,inC=p=>!cat||p.cat===cat,at=(p,t)=>{let r=null;for(const x of p.h){if(+new Date(x.ts)<=t)r=x;else break}return r};
+  // spettacoli conclusi con almeno una lettura prima dell'inizio: vale l'ultima
+  const conc=perfs.filter(p=>p.past&&+new Date(p.h[0].ts)<=+new Date(p.start)).map(p=>{const f=finalOf(p),s=+new Date(p.start),o=g=>{const r=at(p,s-g*DAY);return r?occN(r):null};
+    return{p,occ:occN(f),cap:f.total-f.blocked,o7:o(7),o2:o(2)}});
+  const sum=(a,k)=>a.reduce((n,x)=>n+x[k],0),grp=a=>({n:a.length,occ:sum(a,'occ'),cap:sum(a,'cap')});
+  const sel=conc.filter(x=>inS(x.p)&&inC(x.p)),t=sel.filter(x=>x.o7!=null&&x.o2!=null);
+  const fasi=[sum(t,'o7'),sum(t,'o2')-sum(t,'o7'),sum(t,'occ')-sum(t,'o2')].map(x=>Math.max(x,0));
+  const sale=[...new Set(perfs.map(p=>p.space))].map(n=>({nome:n,...grp(conc.filter(x=>x.p.space===n&&inC(x.p)))})).filter(x=>x.n).sort((a,b)=>a.nome<b.nome?-1:1); // ordine alfabetico: non e' una classifica
+  const cats=Object.keys(CAT_LBL).map(c=>({id:c,nome:CAT_LBL[c],...grp(conc.filter(x=>x.p.cat===c&&inS(x.p)))})).filter(x=>x.n).sort((a,b)=>a.nome<b.nome?-1:1);
+  // nuovi posti giorno per giorno (la crescita fra due scansioni e' divisa in proporzione al tempo; esclusi i posti gia' bloccati poi confermati)
+  // w/gw: giorno della settimana, solo da 28 a 8 giorni prima = 3 settimane intere: gli spettacoli sono quasi tutti nel weekend, contare i giorni finali falserebbe il confronto
+  // q/gq: giorni mancanti allo spettacolo (0-14), solo conclusi. Il divisore conta i giorni di ogni spettacolo osservati per intero
+  const dw=[],dq=[],w=Array(7).fill(0),gw=Array(7).fill(0),q=Array(15).fill(0),gq=Array(15).fill(0),chi=new Set(),chiQ=new Set(),mez=t=>new Date(t).setHours(0,0,0,0);
+  perfs.filter(p=>inS(p)&&inC(p)).forEach(p=>{const s=+new Date(p.start),h=p.h.filter(r=>+new Date(r.ts)<=s);if(h.length<2)return;const m=mez(s),g={},t0=+new Date(h[0].ts),tz=+new Date(h[h.length-1].ts);
+    for(let i=1;i<h.length;i++){const a=h[i-1],b=h[i],ta=+new Date(a.ts),tb=+new Date(b.ts),o=occN(b)-occN(a),n=o-Math.max(0,a.blk-b.blk);if(o<=0||n<=0)continue;
+      for(let t=ta;t<tb;){const d=new Date(t),e=Math.min(tb,+new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)),k=Math.round((m-mez(t))/DAY);g[k]=(g[k]||0)+n*(e-t)/(tb-ta);t=e}}
+    const c={t:p.title,w:Array(7).fill(0),g:Array(7).fill(0)};let cq=0;
+    for(let k=0;k<=28;k++){const d=new Date(m);d.setDate(d.getDate()-k);const a=+d,wd=(d.getDay()+6)%7;d.setDate(d.getDate()+1);if(a<t0||a>=tz)continue;
+      if(k>=8&&+d<=tz){w[wd]+=g[k]||0;gw[wd]++;c.w[wd]+=g[k]||0;c.g[wd]++;chi.add(p.performance_id)}
+      if(k<=14&&p.past){q[k]+=g[k]||0;gq[k]++;cq+=g[k]||0;chiQ.add(p.performance_id)}}
+    dw.push(c);dq.push({t:p.title,n:cq})});
+  // crescita negli ultimi 7 giorni, spettacoli in programma
+  const now=+new Date(lastTs),prog=perfs.filter(p=>!p.past&&p.live&&inS(p)&&inC(p)),cresc=prog.map(p=>{const r=at(p,now-7*DAY);if(!r)return null;let conf=0;
+    for(let i=p.h.indexOf(r)+1;i<p.h.length;i++){const o=occN(p.h[i])-occN(p.h[i-1]),b=p.h[i-1].blk-p.h[i].blk;if(o>0&&b>0)conf+=Math.min(o,b)}
+    let salto=0;for(let i=p.h.indexOf(r)+1;i<p.h.length;i++)salto=Math.max(salto,occN(p.h[i])-occN(p.h[i-1]));
+    return{p,a:occN(r),b:occN(p),d:occN(p)-occN(r),conf,salto}}).filter(Boolean).sort((x,y)=>x.p.start<y.p.start?-1:1);
+  // AVVERTENZE: ogni regola guarda i dati del momento; il triangolo compare solo dove una statistica puo' ingannare
+  const tot=a=>a.reduce((n,x)=>n+x.n,0),uno=(a,cosa)=>{const T=tot(a),x=[...a].sort((x,y)=>y.n-x.n)[0];return a.filter(x=>x.n>0).length>=STMIN&&x.n>T/2?`più di metà dei posti viene da un solo spettacolo: ${x.t}.`:''};
+  const media=(a,z)=>a.map((x,i)=>z[i]?x/z[i]:0),top=v=>v.indexOf(Math.max(...v)),primo=top(media(w,gw)),GN=['lunedì','martedì','mercoledì','giovedì','venerdì','sabato','domenica'];
+  const instabile=chi.size>=STMIN&&dw.find(c=>top(media(w.map((x,i)=>x-c.w[i]),gw.map((x,i)=>x-c.g[i])))!==primo);
+  const genT={};conc.forEach(x=>(genT[x.p.space]??=new Set()).add(x.p.cat));const misti=new Set(Object.values(genT).map(x=>[...x].sort().join())).size>1;
+  const tardi=sel.map(x=>({t:x.p.title,h:(new Date(x.p.start)-new Date(finalOf(x.p).ts))/36e5})).filter(x=>x.h>=6);
+  const avvisi={
+    fasi:[uno(t.map(x=>({t:x.p.title,n:x.occ})))],
+    sale:[!cat&&misti?'le sale non hanno avuto gli stessi generi: in alcune solo famiglie, in altre anche prosa.':''],
+    w:[instabile?`il giorno più forte (${GN[primo]}) non è sicuro: senza “${instabile.t}” sarebbe un altro.`:'',uno(dw.map(c=>({t:c.t,n:c.w.reduce((a,b)=>a+b,0)})))],
+    q:[uno(dq)],
+    conc:[tardi.length?`ultima scansione almeno 6 ore prima dell'inizio, il dato finale può essere più alto: ${tardi.map(x=>`${x.t} (${Math.round(x.h)} ore)`).join(', ')}.`:'']};
+  return{avvisi,sel,tot:grp(sel),pieni:sel.filter(x=>x.occ>=x.cap).length,prog:{n:prog.length,occ:prog.reduce((n,p)=>n+occN(p),0)},fasi,nFasi:t.length,sale,cats,w,gw,nW:chi.size,q,gq,nQ:chiQ.size,cresc}}
+const pct100=v=>{const t=v.reduce((a,b)=>a+b,0),r=v.map(x=>x/t*100),f=r.map(Math.floor);let k=100-f.reduce((a,b)=>a+b,0);r.map((x,i)=>[x-f[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,k).forEach(([,i])=>f[i]++);return f};
+const nSp=n=>n===1?'1 spettacolo':n+' spettacoli';
+function statHtml(){
+  const num=v=>v.toLocaleString('it-IT',{useGrouping:'always'});
+  const D=statData(stF.space,stF.cat),no=t=>`<p class="stno">${t}</p>`,nulla=no('Nessuno spettacolo concluso per questa scelta.'),avv=t=>tri('Dati insufficienti: '+t),att1=k=>D.avvisi[k].filter(Boolean).map(t=>tri('Attenzione: '+escH(t))).join(''),poco=n=>n<STMIN?avv(`solo ${nSp(n)}, ne servono almeno ${STMIN}.`):'',pocoG=a=>a.some(x=>x.n<STMIN)?avv(`${a.length>1&&a.some(x=>x.n>=STMIN)?'dove gli spettacoli sono':'gli spettacoli sono'} meno di ${STMIN}.`):'';
+  const duo=stF.space&&D.cats.length>1,su=D.cresc.filter(x=>x.d>0),fermi=D.cresc.filter(x=>!x.d).length,giu=D.cresc.filter(x=>x.d<0).length; // famiglie e prosa solo a parita' di sala
+  const riga=(nome,occ,cap,cls='')=>{const f=Math.round(occ/cap*100);return`<div class="str ${cls}"><span>${nome}</span><span class="v"><small>${num(occ)} su ${num(cap)}</small>${f}%</span><span class="sbar"><i style="width:${Math.min(f,100)}%"></i></span></div>`};
+  const gruppo=(x,cls)=>riga(`${escH(x.nome)} <span class="no">(${x.n})</span>`,x.occ,x.cap,cls);
+  const card=(t,sub,body,nota='',cls='')=>`<div class="card stc ${cls}"><h3>${t}</h3><p class="sub">${sub}</p>${body}${nota?`<p class="sub nota">${nota}</p>`:''}</div>`;
+  const q=D.fasi.some(x=>x)?pct100(D.fasi):null,FL=['oltre 7 giorni prima','da 7 a 2 giorni prima','ultimi 2 giorni'],FC=['#b5d4f4','#85b7eb','#185fa5'];
+  const wd=D.w.map((x,i)=>D.gw[i]?x/D.gw[i]:0),wt=D.w.reduce((a,b)=>a+b,0),mx=Math.max(...wd),okW=wt>0,GL=['lun','mar','mer','gio','ven','sab','dom'],dec1=v=>v.toLocaleString('it-IT',{maximumFractionDigits:v<10?1:0});
+  const md=(a,b)=>{const z=(v,k)=>v.slice(a,b).reduce((n,x)=>n+x,0);return z(D.gw)?z(D.w)/z(D.gw):0},qd=D.q.map((x,i)=>D.gq[i]?x/D.gq[i]:0),qt=D.q.reduce((a,b)=>a+b,0),mq=Math.max(...qd);
+  const filtro=[stF.space||'Tutti gli spazi',CAT_LBL[stF.cat]||'Tutte le categorie'],att=stF.space||stF.cat;
+  return`<div class="sthead"><button class="btn" type="button" data-st="back">← Tabella</button><h2>Statistiche</h2>
+    <span class="stf" aria-live="polite">${filtro.map(x=>`<b>${escH(x)}</b>`).join(' · ')}</span>
+    ${att?'<button class="btn" type="button" data-st="reset" title="Rimuovi i filtri" aria-label="Rimuovi i filtri">✕</button>':''}<button class="btn" type="button" data-st="gear" aria-expanded="${stPan}" aria-controls="stPan"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.650 1.650 0 0 0 .33 1.820l.06.06a2 2 0 1 1-2.830 2.830l-.06-.06a1.650 1.650 0 0 0-2.820 1.170V21a2 2 0 1 1-4 0v-.09A1.650 1.650 0 0 0 7.180 19.730l-.06.06a2 2 0 1 1-2.830-2.830l.06-.06A1.650 1.650 0 0 0 3.090 14H3a2 2 0 1 1 0-4h.09A1.650 1.650 0 0 0 4.270 7.180l-.06-.06a2 2 0 1 1 2.830-2.830l.06.06A1.650 1.650 0 0 0 10 3.090V3a2 2 0 1 1 4 0v.09a1.650 1.650 0 0 0 2.820 1.180l.06-.06a2 2 0 1 1 2.830 2.830l-.06.06A1.650 1.650 0 0 0 20.910 10H21a2 2 0 1 1 0 4h-.09a1.650 1.650 0 0 0-1.510 1z"/></svg> Filtra</button></div>
+  <div class="card stpan" id="stPan"${stPan?'':' hidden'}><label>Spazio<select data-sf="space"><option value="">Tutti gli spazi</option>${[...new Set(perfs.map(p=>p.space))].sort().map(x=>`<option${x===stF.space?' selected':''}>${escH(x)}</option>`).join('')}</select></label>
+    <label>Categoria<select data-sf="cat"><option value="">Tutte le categorie</option>${Object.entries(CAT_LBL).map(([k,v])=>`<option value="${k}"${k===stF.cat?' selected':''}>${v}</option>`).join('')}</select></label></div>
+  <div class="kpis stk"><div class="kpi"><b>${num(D.tot.occ)}</b><span>posti occupati, ${D.tot.n===1?'1 spettacolo concluso':D.tot.n+' spettacoli conclusi'}</span></div>
+    <div class="kpi"><b>${num(D.pieni)}</b><span>${D.pieni===1?'spettacolo concluso':'spettacoli conclusi'} con tutti i posti occupati</span></div>
+    <div class="kpi"><b>${num(D.prog.occ)}</b><span>posti già occupati, ${nSp(D.prog.n)} in programma</span></div></div>
+  <div class="stgrid">${
+  card('Quando si riempiono le sale',`Momento in cui i posti diventano occupati${q?', su '+nSp(D.nFasi)+' conclusi':''}`,q?`<div class="stq" role="img" aria-label="${q.map((x,i)=>x+'% '+FL[i]).join(', ')}">${q.map(x=>`<i style="flex:${x} 0 0">${x>=7?x+'%':''}</i>`).join('')}</div><div class="stl">${q.map((x,i)=>`<span><i style="background:${FC[i]}"></i>${FL[i]}: <b>${x}%</b></span>`).join('')}</div>${poco(D.nFasi)}${att1('fasi')}`:nulla,q?'Comprende i posti prima bloccati e poi confermati.':'','wide')}${
+  card('Quanto si riempie ogni sala','Occupati su capienza, spettacoli conclusi. Tra parentesi, quanti sono',D.sale.length?D.sale.map(x=>gruppo(x,stF.space?(x.nome===stF.space?'sel':'dim'):'')).join('')+pocoG(D.sale)+att1('sale'):nulla,stF.space?'Le sale restano tutte visibili per il confronto.':'Scegli uno spazio con “Filtra” per vedere famiglie e prosa nella stessa sala.',duo?'':'wide')}${
+  !duo?'':card('Famiglie e prosa nella stessa sala','Occupati su capienza, spettacoli conclusi. Tra parentesi, quanti sono',D.cats.length?D.cats.map(x=>gruppo(x,stF.cat?(x.id===stF.cat?'sel':'dim'):'')).join('')+pocoG(D.cats):nulla,stF.cat?'Le categorie restano tutte visibili per il confronto.':'')}${
+  card('Quanti giorni prima si occupano i posti',`Nuovi posti al giorno per ogni spettacolo, in media${qt>0?', su '+nSp(D.nQ)+' conclusi':''}. Stima`,qt>0?`<div class="stw stg" role="img" aria-label="${qd.map((x,i)=>`${i} giorni prima: ${dec1(x)}`).reverse().join(', ')}">${qd.map((x,i)=>`<div><span class="col"><b>${dec1(x)}</b><i style="height:${x/mq*82}%"></i></span>${i}</div>`).reverse().join('')}</div><p class="stx">giorni mancanti (0 = giorno dello spettacolo)</p>${poco(D.nQ)}${att1('q')}`:nulla,qt>0?'Esclusi i posti già bloccati e poi confermati. Il giorno dello spettacolo conta fino all\'ultima scansione prima dell\'inizio.':'','wide')}${
+  card('In che giorno si occupano i posti','Nuovi posti al giorno per ogni spettacolo, in media, da 4 settimane a 8 giorni prima. Stima',okW?`<div class="stw" role="img" aria-label="${wd.map((x,i)=>GL[i]+' '+dec1(x)).join(', ')}">${wd.map((x,i)=>`<div${i>4?' class="we"':''}><span class="col"><b>${dec1(x)}</b><i style="height:${x/mx*78}%"></i></span>${GL[i]}</div>`).join('')}</div>${poco(D.nW)||(wt<30?avv(`solo ${Math.round(wt)===1?'1 posto':Math.round(wt)+' posti'} in tutto.`):'')}${att1('w')}`:no('Nessun nuovo posto occupato per questa scelta.'),okW?`Da lunedì a venerdì ${dec1(md(0,5))} al giorno, sabato e domenica ${dec1(md(5,7))}. L'ultima settimana è esclusa: gli spettacoli sono quasi tutti nel weekend e falserebbe il confronto. Dice quando, non perché: una promozione può avere effetto giorni dopo.`:'')}${
+  card('Nuovi posti occupati, ultimi 7 giorni','Spettacoli in programma, in ordine di data',su.length?su.map(x=>`<div class="str"><span>${escH(x.p.title)} <span class="no">${escH(x.p.space)}</span></span><span class="v">${x.a} → ${x.b}</span>${x.conf?`<span class="no">${x.conf===1?'1 era già bloccato':x.conf+' erano già bloccati'}</span>`:''}</div>${x.salto>=10&&x.salto>x.d/2?tri(`Attenzione: ${x.salto} posti sono arrivati insieme, forse un gruppo o una conferma.`):''}`).join(''):no('Nessun nuovo posto occupato negli ultimi 7 giorni.'),[fermi?(fermi===1?'1 spettacolo senza variazioni':fermi+' spettacoli senza variazioni'):'',giu?(giu===1?'1 con meno posti occupati di prima':giu+' con meno posti occupati di prima'):''].filter(Boolean).join(', ')+(fermi||giu?'.':''))}${
+  D.sel.length?card('Spettacoli conclusi, uno per uno','Occupati su capienza, in ordine di data',[...D.sel].sort((a,b)=>a.p.start<b.p.start?-1:1).map(x=>riga(`${escH(x.p.title)} <span class="no">${escH(x.p.space)}, ${fmtM(x.p.start)}</span>`,x.occ,x.cap)).join('')+att1('conc'),"Vale l'ultima scansione prima dell'inizio: i posti occupati nelle ore finali possono mancare.",'wide'):''}</div>
+  <p class="sub">Qui contano solo i posti occupati, mai i bloccati: le percentuali possono essere più basse di quelle della tabella, che li somma. I dati partono dal ${fmtM(SCANS[0])} ${new Date(SCANS[0]).getFullYear()}. Fa fede Webtic e, soprattutto, il referente del teatro.</p>`}
+const statEl=document.getElementById('stat'),statOn=()=>STAT_ON&&location.hash==='#statistiche';
+function renderStat(foc){if(!perfs.length||!statOn())return;if(!perfs.some(p=>p.space===stF.space))stF.space='';if(!CAT_LBL[stF.cat])stF.cat='';statEl.innerHTML=statHtml();if(foc)statEl.querySelector(foc)?.focus()}
+function applyStat(){const on=statOn(),b=document.getElementById('statBtn');document.body.classList.toggle('stat-on',on);statEl.hidden=!on;b.setAttribute('aria-pressed',on);if(on){renderStat();scrollTo(0,0)}}
+function toggleStat(){if(!statOn()){history.pushState({stat:1},'','#statistiche');applyStat()}else if(history.state?.stat)history.back();else{history.replaceState(null,'',location.pathname+location.search);applyStat()}}
+addEventListener('popstate',applyStat);
+document.getElementById('statBtn').hidden=!STAT_ON;document.getElementById('statBtn').onclick=toggleStat;
+const setStat=foc=>{try{localStorage.setItem('aida_stat',JSON.stringify(stF))}catch(e){}renderStat(foc)};
+statEl.addEventListener('click',e=>{const a=e.target.closest('[data-st]')?.dataset.st;if(a==='back')toggleStat();else if(a==='gear'){stPan=!stPan;renderStat('[data-st=gear]')}else if(a==='reset'){stF={space:'',cat:''};setStat('[data-st=gear]')}});
+statEl.addEventListener('change',e=>{const k=e.target.dataset.sf;if(k){stF[k]=e.target.value;setStat(`[data-sf=${k}]`)}});
+// spiegazione a comparsa: fuori dalla tabella, cosi' non viene tagliata
+const tipbox=document.createElement('div');tipbox.id='tipbox';tipbox.hidden=true;tipbox.setAttribute('role','tooltip');document.body.appendChild(tipbox);
+let tipFor=null;
+function hideTip(){tipbox.hidden=true;tipFor?.removeAttribute('aria-describedby');tipFor=null}
+function showTip(b){if(tipFor===b)return;hideTip();tipFor=b;tipbox.textContent=b.dataset.tip;tipbox.hidden=false;b.setAttribute('aria-describedby','tipbox');
+  const r=b.getBoundingClientRect(),w=tipbox.offsetWidth,h=tipbox.offsetHeight;
+  tipbox.style.left=Math.max(10,Math.min(r.left+r.width/2-w/2,innerWidth-w-10))+'px';
+  tipbox.style.top=(r.top-h-8>=6?r.top-h-8:r.bottom+8)+'px'}
+document.addEventListener('mouseover',e=>{const b=e.target.closest?.('.tip');b?showTip(b):tipFor&&tipFor!==document.activeElement&&hideTip()});
+document.addEventListener('focusin',e=>{const b=e.target.closest('.tip');b?showTip(b):hideTip()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+document.addEventListener('scroll',hideTip,{passive:true,capture:true});
+document.addEventListener('click',e=>{const b=e.target.closest('.tip');if(b){e.stopPropagation();showTip(b)}else hideTip()},true); // il tocco apre la spiegazione, non il grafico
+let kpiInfo=false,perfs=[],sortKey='days',sortDir=1,chart,dchart,openId=null,aggMode='n',chartWin=60;
+
+let soglie={default:[{giorni:14,sotto:.5,livello:'urgente'},{giorni:30,sotto:.25,livello:'urgente'},{giorni:60,sotto:.1,livello:'monitorare'}],spazi:{}};
+// fascia oraria: 'sera' = inizio dalle 18:00, altrimenti 'pomeriggio'; una regola con "fascia" vale solo per quella fascia
+const fasciaOf=p=>new Date(p.start).getHours()>=18?'sera':'pomeriggio';
+const rulesFor=p=>soglie.spazi?.[p.skey]?.regole||soglie.spazi?.[p.local_id]?.regole||soglie.default;
+function urgency(p){
+  if(p.past||!p.live)return 0;
+  return urgencyAt(p,p.days,p.fill)}
+// categoria: dal sito (docs/categorie.json, rigenerato su richiesta con scraper/categorie.py); se manca: Stimate e Thiene famiglie, poi orario (dalle 18 prosa e musica)
+let CATS={};
+const catOf=p=>CATS[p.performance_id]?.cat||(p.skey==='5140'||p.skey==='5389-153'?'famiglie':fasciaOf(p)=='sera'?'prosa':'famiglie');
+const CAT_LBL={prosa:'Prosa e musica',famiglie:'Famiglie'};
+// seconda banda dei filtri (sopra "Andamento vendite"): copia della prima, sempre allineata.
+// I controlli copiati non hanno id (data-f = id del controllo originale); ogni modifica passa dall'originale e poi si riallinea tutto.
+let mirrors=[];
+function buildMirror(){
+  const src=document.querySelector('.filters'),dst=document.getElementById('filters2'),f=src.cloneNode(true);
+  f.querySelectorAll('[id]').forEach(el=>{el.dataset.f=el.id;el.removeAttribute('id')});
+  dst.replaceWith(f);f.id='filters2';mirrors=[...f.querySelectorAll('[data-f]')];
+  // la tabella sopra cambia altezza con i filtri: la banda in basso resta ferma sullo schermo (si compensa lo scorrimento)
+  const keep=fn=>{const y=f.getBoundingClientRect().top;fn();const d=f.getBoundingClientRect().top-y;if(d)window.scrollBy(0,d)};
+  mirrors.forEach(m=>{const o=document.getElementById(m.dataset.f);
+    if(m.type==='checkbox')m.addEventListener('change',()=>keep(()=>{o.checked=m.checked;render()}));
+    else if(m.matches('input,select'))m.addEventListener(m.tagName=='INPUT'?'input':'change',()=>keep(()=>{o.value=m.value;render()}));
+    else if(m.tagName=='BUTTON')m.onclick=()=>keep(()=>o.click())})}
+function syncMirrors(){mirrors.forEach(m=>{const o=document.getElementById(m.dataset.f);
+  if(m.type==='checkbox')m.checked=o.checked;else if(m.matches('input,select')){if(m.value!==o.value)m.value=o.value}else if(m.tagName=='BUTTON')m.disabled=o.disabled;else m.innerHTML=o.innerHTML})}
+// messaggio quando i filtri non trovano nulla, costruito dai filtri attivi (es. "Non sono presenti spettacoli di prosa e musica all'Auditorium Fonato di Thiene.")
+const SALA_FRASE={'5619':'al Teatro Dim di Castelnuovo del Garda','5140':'al Teatro Stimate di Verona','5389-73':"all'Auditorium Vivaldi di Cassola",'5389-153':"all'Auditorium Fonato di Thiene",'5140-3414':'al Teatro Camploy di Verona','5619-293':'al Teatro Corallo'};
+const STATO_FRASE={bad:'da promuovere',warn:'da monitorare',near:'quasi esauriti',sell:'esauriti'};
+// se il nome cercato non esiste proprio nell'elenco, il messaggio parla solo della ricerca (gli altri filtri non c'entrano)
+const qHits=q=>perfs.filter(p=>(p.title+' '+p.space).toLowerCase().includes(q.toLowerCase()));
+function emptyMsg(){
+  const per=+fper.value,q=fq.value.trim(),sp=fspace.value&&perfs.find(p=>p.space===fspace.value);
+  if(q&&!qHits(q).length)return`Nessuno spettacolo in elenco corrisponde a “${q}”.`;
+  const parts=['Non sono presenti spettacoli'];
+  if(per==-1)parts.push('conclusi');else if(!per&&!fpast.checked)parts.push('in programma');
+  if(fcat.value)parts.push(fcat.value=='prosa'?'di prosa e musica':'per famiglie');
+  if(fstato.value)parts.push(STATO_FRASE[fstato.value]);
+  if(fspace.value)parts.push(sp&&SALA_FRASE[sp.skey]||'in '+fspace.value);
+  if(per>0)parts.push(`nei prossimi ${per} giorni`);
+  if(q)parts.push(`che corrispondono a “${q}”`);
+  return parts.join(' ')+'.'}
+// riga di aiuto sotto il messaggio: se il nome cercato esiste ma è escluso dagli altri filtri, dice dove si trova
+function emptyHint(){const q=fq.value.trim();if(!q)return'Cambia un filtro o usa “✕ Filtri” per vederli tutti.';
+  const h=qHits(q);if(!h.length)return'Controlla il nome o usa “✕ Filtri” per vedere tutti gli spettacoli.';
+  const esc=t=>t.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  // ogni risultato è un link: toglie gli altri filtri e cerca quel titolo
+  const l=h.sort((a,b)=>a.start<b.start?-1:1).slice(0,3).map(p=>`<a href="#" class="hintlink" data-q="${esc(p.title)}"${p.past?' data-past="1"':''} title="Mostra «${esc(p.title)}» senza altri filtri">${esc(p.title)} (${p.space}, ${fmtD(p.start)}${p.past?', concluso':''})</a>`);
+  return`“${q}” è presente in: ${l.join('; ')}${h.length>3?` e altri ${h.length-3}`:''}.`}
+// scansioni fallite (docs/data/errori.csv): per ogni spettacolo, le scansioni in cui Webtic non ha risposto per il suo teatro o per il suo evento
+let ERRS=new Set(),SCANS=[];
+const isErr=(p,t)=>ERRS.has(t+'|'+p.local_id+'|programma')||ERRS.has(t+'|'+p.local_id+'|'+p.event_id);
+function seriesOf(p){const ok=new Map(p.h.map(r=>[r.ts,r])),t0=p.h[0].ts,end=+new Date(p.start),last=p.h[p.h.length-1];
+  return SCANS.filter(t=>t>=t0&&(ok.has(t)||(+new Date(t)<=end&&isErr(p,t)))).map(t=>{const r=ok.get(t);return r?{ts:t,sold:r.sold,cap:r.total-r.blocked}:{ts:t,err:1,cap:last.total-last.blocked}})}
+const finalOf=p=>{const t=+new Date(p.start);let r=p.h[0];for(const x of p.h){if(+new Date(x.ts)<=t)r=x;else break}return r};
+function urgencyAt(p,days,fill){let u=0;
+  for(const r of rulesFor(p))if((!r.fascia||r.fascia==fasciaOf(p))&&days<=r.giorni&&fill<r.sotto)u=Math.max(u,r.livello=='urgente'?2:1);
+  return u}
+// verifica soglie: per ogni spettacolo concluso, cosa avrebbero detto le soglie di oggi a 21/14/7/3 giorni e com'è finito
+const VCHK=[21,14,7,3];
+function renderVerifica(){
+  const box=document.getElementById('verificaBox'),fillOf=r=>r.sold/Math.max(r.total-r.blocked,1),st=p=>+new Date(p.start);
+  const at=(p,t)=>{let r=null;for(const x of p.h){if(+new Date(x.ts)<=t)r=x;else break}return r};
+  const list=perfs.filter(p=>p.past).map(p=>{const t0=+new Date(p.h[0].ts);
+    const cells=VCHK.map(d=>{const t=st(p)-d*864e5,r=t>=t0&&at(p,t);return r?{f:fillOf(r),u:urgencyAt(p,d,fillOf(r))}:null});
+    return{p,cells,fin:fillOf(finalOf(p))}}).filter(x=>x.cells.some(Boolean)).sort((a,b)=>st(b.p)-st(a.p));
+  const since=allRows.reduce((m,r)=>r.ts<m?r.ts:m,'9999');
+  if(!list.length){box.innerHTML='<p class="sub" style="padding:0 14px 12px">Nessuno spettacolo concluso con abbastanza storico.</p>';return}
+  const pr=list.filter(x=>x.cells.some(c=>c&&c.u==2)),mo=list.filter(x=>!pr.includes(x)&&x.cells.some(c=>c&&c.u==1)),ok=list.filter(x=>!pr.includes(x)&&!mo.includes(x));
+  const avg=a=>a.length?Math.round(a.reduce((s,x)=>s+x.fin,0)/a.length*100)+'%':'–';
+  const cell=c=>c?(c.u?`<span class="tag ${c.u==2?'bad':'warn'}">${Math.round(c.f*100)}%</span>`:Math.round(c.f*100)+'%'):'–';
+  box.innerHTML=`<p class="sub" style="padding:0 14px">${list.length} spettacoli conclusi con dati. Segnalati "da promuovere": <b>${pr.length}</b> (finale medio ${avg(pr)}). Solo "da monitorare": <b>${mo.length}</b> (${avg(mo)}). Mai segnalati: <b>${ok.length}</b> (${avg(ok)}).</p>
+    <div class="vwrap"><table class="vt"><thead><tr><th>Spettacolo</th><th>Sala</th><th>Data</th><th class="hm">Fascia</th>${VCHK.map(d=>`<th class="num">${d} gg</th>`).join('')}<th class="num">Finale</th></tr></thead><tbody>
+    ${list.map(({p,cells,fin})=>`<tr><td>${p.title}</td><td><span class="dk">${p.space}</span><span class="mb">${p.spaceM}</span></td><td><span class="dk">${fmtD(p.start)}</span><span class="mb">${fmtM(p.start)}</span></td><td class="hm">${fasciaOf(p)=='sera'?'sera':'pom.'}</td>${cells.map(c=>`<td class="num">${cell(c)}</td>`).join('')}<td class="num"><b>${Math.round(fin*100)}%</b></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="sub" style="padding:0 14px 12px">Riempimento a 21, 14, 7 e 3 giorni dallo spettacolo, colorato come lo segnalerebbero le soglie di oggi (rosso = da promuovere, giallo = da monitorare). – = nessun dato: lo storico parte dal ${since?fmtD(since):'–'}. Finale = ultima rilevazione prima dello spettacolo.</p>`}
+function renderSoglie(){
+  const fmt=r=>`${r.livello=='urgente'?'<span class="tag bad">da promuovere</span>':'<span class="tag warn">da monitorare</span>'} ≤ ${r.giorni} giorni e riempimento &lt; ${Math.round(r.sotto*100)}%${r.fascia?` <span style="color:var(--mut);font-size:12px">(${r.fascia=='sera'?'spettacoli serali, dalle 18':'spettacoli pomeridiani'})</span>`:''}`;
+  const spazi=Object.entries(soglie.spazi||{});
+  const edit=soglie.repo?`<a href="https://github.com/${soglie.repo}/edit/main/docs/soglie.json" target="_blank" rel="noopener">Modifica soglie (solo admin, richiede accesso GitHub)</a>`
+    :'Per modificare: un admin con accesso al repo GitHub cambia <code>docs/soglie.json</code>.';
+  const esa=e=>{e=e||DEF_ESA;return `<div class="arow"><span class="tag sell">esaurito</span> riempimento ≥ ${Math.round(e.esaurito*100)}% <span class="tag near">quasi esaurito</span> ≥ ${Math.round(e.quasi*100)}%</div>`};
+  soglieBox.innerHTML=(spazi.length?spazi.map(([id,s])=>`<h3>${s.nome||id}</h3>${s.regole.map(r=>`<div class="arow">${fmt(r)}</div>`).join('')}${esa(s.esaurimento||soglie.esaurimento)}`).join('')
+    :soglie.default.map(r=>`<div class="arow">${fmt(r)}</div>`).join('')+esa(soglie.esaurimento))+`<p class="sub" style="padding:8px 14px">${edit}</p>`}
+
+function build(rows){
+  // una "replica" = spettacolo + data/ora; i settori (platea, galleria…) sono sommati
+  const g={};rows.forEach(r=>(g[r.event_id+'|'+r.start]??=[]).push(r));
+  const today=Date.now(),lastTs=rows.reduce((m,r)=>r.ts>m?r.ts:m,'');
+  perfs=Object.entries(g).map(([key,rs])=>{
+    const byTs={};rs.forEach(r=>{const a=byTs[r.ts]??={...r,total:0,sold:0,blocked:0,other:0,available:0,blk:0,n:0};
+      ['total','sold','blocked','other','available','blk'].forEach(k=>a[k]+=r[k]);a.n++});
+    const h=Object.values(byTs).sort((a,b)=>a.ts<b.ts?-1:1);const l=h[h.length-1];
+    // i settori interni a un solo schermo Webtic (es. Platea/Galleria del Vivaldi) restano nei dati grezzi: in pagina conta solo il totale
+    const sg={};rs.filter(r=>r.ts===l.ts).forEach(r=>{const k=r.screen_id||r.screen,g=sg[k]??={name:r.screen||'',sold:0,sell:0,n:0};
+      g.sold+=r.sold;g.sell+=Math.max(r.total-r.blocked,0);g.n++;if(g.n>1)g.name=g.name.replace(/\s+(Platea|Galleria)$/i,'')});
+    const sectors=Object.values(sg);
+    const aff=rs.filter(r=>r.ts===l.ts).reduce((s,r)=>s+(r.aff||0),0);
+    const sellable=Math.max(l.total-l.blocked,1);
+    const ref=[...h].reverse().find(x=>new Date(l.ts)-new Date(x.ts)>=6.5*DAY)||h[0];
+    const span=(new Date(l.ts)-new Date(ref.ts))/DAY;
+    const pids=[...new Set(rs.map(r=>String(r.performance_id)))];
+    const p={...l,performance_id:key,pids,h,sectors,aff,grp:GRP[key]||[],sellable,fill:l.sold/sellable,days:Math.ceil((new Date(l.start)-today)/DAY),
+      d7:span>=1?Math.round((l.sold-ref.sold)/span*7):null}; // d7: serve almeno 1 giorno di storico
+    p.skey=skey(p);p.space=spaceName(p);p.spaceM=SHORT_M[p.skey]||p.space.slice(0,4);p.cat=catOf(p);
+    p.past=new Date(p.start)<Date.now();p.live=l.ts===lastTs; // live = ancora presente su Webtic all'ultimo snapshot
+    p.urg=urgency(p);const e=esaFor(p);p.sell=p.past?'':p.fill>=e.esaurito?'sell':p.fill>=e.quasi?'near':'';return p});
+}
+
+let lastTs='';
+function renderAge(){
+  const ore=(Date.now()-new Date(lastTs))/36e5,cls=ore>14?'bad':ore>8?'warn':'ok';
+  const txt=ore<1?`${Math.max(Math.round(ore*60),0)} minuti fa`:ore<48?`${Math.round(ore)} ${Math.round(ore)==1?'ora':'ore'} fa`:`${Math.round(ore/24)} giorni fa`;
+  // sale ferme: hanno spettacoli in programma ma non compaiono nell'ultima scansione (Webtic non ha risposto per quella sala)
+  const by={};allRows.forEach(r=>{const x=by[skey(r)]??={last:'',fut:false,name:spaceName(r)};if(r.ts>x.last)x.last=r.ts;if(new Date(r.start)>Date.now())x.fut=true});
+  const ferme=Object.values(by).filter(x=>x.fut&&x.last<lastTs).map(x=>`<span class="age bad" title="Le vendite di questa sala non si aggiornano: alla prossima risposta di Webtic arriveranno tutte insieme">⚠ ${x.name}: dati fermi al ${new Date(x.last).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})} (Webtic non risponde)</span>`).join('');
+  ageline.innerHTML=`<span class="age ${cls}" title="I dati si aggiornano 4 volte al giorno (circa 07:00, 13:00, 20:00, 00:00)">● Dati di ${txt}</span>${ferme}`
+    // "Aggiorna ora" nascosto (decisione dell'utente, in attesa di capire come usarlo): era un link a github.com/${soglie.repo}/actions/workflows/scrape.yml
+}
+function applyTheme(light,save){
+  if(light)delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme='dark';
+  themeBtn.textContent=light?'☾ Tema scuro':'☀ Tema chiaro';
+  if(save){try{localStorage.setItem('aida_theme',light?'light':'dark')}catch(e){}}
+  if(typeof chart!=='undefined'&&perfs.length)draw()}
+let themeBeforePrint=null;
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{if(openId!=null)syncDetail()},150)});
+window.addEventListener('beforeprint',()=>{themeBeforePrint=document.documentElement.dataset.theme!=='dark';if(!themeBeforePrint)applyTheme(true,false)});
+window.addEventListener('afterprint',()=>{if(themeBeforePrint===false)applyTheme(false,false);themeBeforePrint=null});
+function applyPromo(){
+  document.body.classList.toggle('promo-off',!promoOn);promoBtn.setAttribute('aria-pressed',promoOn);promoBtn.textContent='PROMOZIONE · '+(promoOn?'ON':'OFF');
+  if(!promoOn)fstato.value=''}
+// filtri, ordinamento e spettacolo del grafico restano dopo un refresh (solo in questo browser)
+const FKEY='aida_filtri',SORTABLE=['title','space','start','days','sold','available','sellable','fill','d7'];
+function saveFilters(){try{localStorage.setItem(FKEY,JSON.stringify({q:fq.value,space:fspace.value,per:fper.value,stato:fstato.value,cat:fcat.value,past:fpast.checked,sortKey,sortDir,agg:aggMode,win:chartWin}))}catch(e){}}
+function restoreFilters(){let f;try{f=JSON.parse(localStorage.getItem(FKEY)||'null')}catch(e){}
+  if(!f||typeof f!=='object')return;
+  const setSel=(el,v)=>{if(typeof v==='string'&&[...el.options].some(o=>o.value===v))el.value=v};
+  if(typeof f.q==='string')fq.value=f.q;
+  setSel(fspace,f.space);setSel(fper,f.per);setSel(fstato,f.stato);setSel(fcat,f.cat);fpast.checked=f.past===true;if(f.agg==='n'||f.agg==='p')aggMode=f.agg;if([0,14,30,60].includes(f.win))chartWin=f.win;
+  if(SORTABLE.includes(f.sortKey)&&(f.sortDir===1||f.sortDir===-1)){sortKey=f.sortKey;sortDir=f.sortDir}}
+function render(){
+  saveFilters();
+  const up=perfs.filter(p=>!p.past);
+  const sold=up.reduce((s,p)=>s+p.sold,0);
+  // riempimento effettivo degli spettacoli già andati in scena: venduti all'ultima rilevazione prima dell'inizio ÷ posti totali (somma su tutti)
+  const done=perfs.filter(p=>p.past),dS=done.reduce((s,p)=>s+finalOf(p).sold,0),dC=done.reduce((s,p)=>{const r=finalOf(p);return s+Math.max(r.total-r.blocked,0)},0);
+  const since=allRows.reduce((m,r)=>r.ts<m?r.ts:m,'9999');
+  const dInfo=`Percentuale di posti occupati + bloccati negli spettacoli già andati in scena (${done.length}), presa all'ultima rilevazione prima di ciascuno: (occupati + bloccati) ÷ posti totali, sommando tutti gli spettacoli (una sala grande pesa di più). Comprende solo gli spettacoli dal ${fmtD(since)}, quando è iniziato lo storico. Non cambia con i filtri.`;
+  kpis.innerHTML=[[up.length,'spettacoli in programma'],[num(sold),'posti occupati + bloccati'],
+    [dC?Math.round(dS/dC*100)+'%':'–','riempimento spettacoli conclusi',null,null,dInfo],[up.filter(p=>p.urg==2).length,'da promuovere',null,'bad'],
+    [up.filter(p=>p.urg==1).length,'da monitorare',null,'warn'],[up.filter(p=>p.sell=='near').length,'quasi esauriti',null,'near'],[up.filter(p=>p.sell=='sell').length,'esauriti',null,'sell']]
+    .map(([b,s,go,st,info])=>`<div class="kpi${st?' link':''}${info&&kpiInfo?' open':''}"${st?` data-st="${st}" title="Mostra in tabella"`:''}><b>${b}</b><span>${s}${info?`<button class="info" type="button" aria-label="Cosa significa" aria-expanded="${kpiInfo}">i</button>`:''}</span>${info?`<span class="infotxt"${kpiInfo?'':' hidden'}>${info}</span>`:''}</div>`).join('');
+  kpis.querySelectorAll('.info').forEach(b=>b.onclick=e=>{e.stopPropagation();kpiInfo=!kpiInfo;const k=b.closest('.kpi'),t=k.querySelector('.infotxt');t.hidden=!kpiInfo;k.classList.toggle('open',kpiInfo);b.setAttribute('aria-expanded',kpiInfo)});
+  kpis.querySelectorAll('[data-st]').forEach(k=>k.onclick=()=>{fstato.value=k.dataset.st;fper.value='0';render();document.querySelector('.filters').scrollIntoView({behavior:'smooth'})});
+  const cols=[['title','Spettacolo'],['space','Spazio'],['start','Data'],['days','Giorni',,1],['sold','Posti'],['available','Disponibili','Disp.'],['fill','Riempimento','%'],['d7','Ultimi 7 gg',,1]];
+  thead.innerHTML=cols.map(([k,n,s,hm])=>`<th data-k="${k}" class="${k=='sold'||k=='available'||k=='sellable'||k=='days'||k=='d7'?'num':''}${hm?' hm':''}${k=='space'||k=='available'?' hp':''}"><span class="dk">${n}</span><span class="mb">${s||n}</span>${sortKey==k?(sortDir>0?' ▲':' ▼'):''}</th>`).join('');
+  thead.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortKey==k?-sortDir:1;sortKey=k;render()});
+  const q=fq.value.trim().toLowerCase(),per=+fper.value;
+  const shown=perfs.filter(p=>(!q||(p.title+' '+p.space).toLowerCase().includes(q))&&(!fspace.value||p.space==fspace.value)&&(per==-1||!p.past||fpast.checked)&&(per==0||(per==-1?p.past:!p.past&&p.days<=per))&&(!fstato.value||statusOf(p)==fstato.value)&&(!fcat.value||p.cat==fcat.value));
+  freset.disabled=!(q||fspace.value||per||fstato.value||fcat.value);
+  const soloProg=per!=-1&&!fpast.checked,base=soloProg?up.length:perfs.length; // i conclusi sono nascosti di norma (utente, 2027-01-02)
+  const coda=soloProg?' in programma':' spettacoli';fcount.innerHTML=shown.length==base?base+coda:`${shown.length} di ${base}<span class="cw">${coda}</span>`; // sul telefono, con un filtro attivo, solo "7 di 33": la riga resta una
+  const key=p=>sortKey=='days'?(p.past?1e6-p.days:p.days):(p[sortKey]??-1e9); // ordine predefinito: prossimi, poi conclusi (più recenti prima)
+  const rowsSorted=shown.sort((a,b)=>{const x=key(a),y=key(b);return(x>y?1:x<y?-1:0)*sortDir});
+  shownRows=rowsSorted;fexp.disabled=!rowsSorted.length;fpastB.disabled=per!=0;syncMirrors();document.querySelectorAll('.f-past').forEach(b=>b.setAttribute('aria-pressed',fpast.checked));
+  rows.innerHTML=rowsSorted.length?rowsSorted.map(p=>`<tr class="${statusOf(p)}${p.past?' past':''}" data-id="${p.performance_id}"><td><div class="tt">${mapBtn(p)}<div>${p.title}<div class="sub"><span class="ph">${p.space}${secHtml(p)?' · ':''}</span>${secHtml(p)}</div></div></div></td>
+    <td class="hp"><span class="dk">${p.space}</span><span class="mb">${p.spaceM}</span></td><td><span class="dk">${fmtD(p.start)}</span><span class="mb"><span class="dd">${fmtM(p.start).replace(' ','</span> <span class="mm">')}</span></span></td><td class="num hm"${p.past?' title="Spettacolo concluso"':''}>${p.past?'/':p.days}</td><td class="num sold"><span class="dk"><b>${p.sold}</b><span class="capn">/${p.sellable}</span></span><span class="mb"><b>${p.sold}</b><span class="capn">/${p.sellable}</span></span>${occHtml(p)}</td><td class="num hp">${p.available}</td>
+    <td class="fillc">${barHtml(p)}</td>
+    <td class="num hm d7">${p.past||p.d7==null?'–':(p.d7>0?'+':'')+p.d7}</td></tr>`).join('')
+    :`<tr class="empty"><td colspan="8"><b>${emptyMsg()}</b><div class="sub">${emptyHint()}</div></td></tr>`;
+  rows.querySelectorAll('.mapb').forEach(x=>x.onclick=e=>{e.stopPropagation();openMap(perfs.find(p=>p.performance_id===x.dataset.k))});hideTip();
+  rows.querySelectorAll('.hintlink').forEach(a=>a.onclick=e=>{e.preventDefault();fspace.value='';fcat.value='';fper.value='0';fstato.value='';fq.value=a.dataset.q;if(a.dataset.past)fpast.checked=true;render()});
+  rows.querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>{openId=openId===tr.dataset.id?null:tr.dataset.id;syncDetail()});
+  syncDetail();drawAgg();
+}
+
+// grafico a linee: pts = [{ts,sold,cap}]; pct = riempimento % invece dei numeri
+// periodo mostrato nei grafici: ultimi N giorni dei dati (0 = tutta la storia)
+const WINS=[[60,'Ultimi 60 gg'],[30,'30 gg'],[14,'14 gg'],[0,'Tutto']];
+const winHtml=()=>'<span class="winsep"></span>'+WINS.map(([n,t])=>`<button class="btn${chartWin===n?' on':''}" data-w="${n}" type="button">${t}</button>`).join('');
+const winPts=pts=>{if(!chartWin||pts.length<2)return pts;const from=+new Date(pts[pts.length-1].ts)-chartWin*864e5,o=pts.filter(r=>+new Date(r.ts)>=from);return o.length>1?o:pts};
+// serate nello stesso spazio dentro il periodo: nomi sul grafico se sono poche, altrimenti numeri con elenco sotto
+function evPrep(pts,events){const t0=+new Date(pts[0].ts),t1=+new Date(pts[pts.length-1].ts),evs=events.filter(e=>e.t>=t0&&e.t<=t1).sort((a,b)=>a.t-b.t);return{evs,evmode:evs.length>4?'numbers':'names'}}
+const evList=(evs,mode)=>mode!=='numbers'?'':evs.map((e,i)=>{const d=new Date(e.t);return`<li value="${i+1}">${e.label} — ${WDL[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}, ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</li>`}).join('');
+// zoom dei grafici: finestra mobile su tutta la storia. Pulsanti − + ‹ ›, barra trascinabile, trascinamento del grafico, pizzico, doppio clic.
+// Il periodo (60/30/14 gg/Tutto) resta il punto di partenza; ZM ricorda la finestra scelta a mano per ogni grafico.
+const ZM={},ZMIN=4; // minimo 4 scansioni = circa un giorno
+const zHtml=()=>`<div class="chart zchart"><canvas></canvas></div><div class="zbar"><button class="btn" data-z="out" type="button" title="Riduci" aria-label="Riduci lo zoom">−</button><button class="btn" data-z="left" type="button" title="Indietro nel tempo" aria-label="Indietro nel tempo">‹</button><div class="ztrack" title="Trascina per spostarti nel tempo"><div class="zthumb"></div></div><button class="btn" data-z="right" type="button" title="Avanti nel tempo" aria-label="Avanti nel tempo">›</button><button class="btn" data-z="in" type="button" title="Ingrandisci" aria-label="Ingrandisci">+</button></div><div class="sub zinfo"></div>`;
+function zoomable(box,key,pts,paint){
+  const N=pts.length,el=box.querySelector('.zchart'),track=box.querySelector('.ztrack'),thumb=box.querySelector('.zthumb'),min=Math.min(ZMIN,N);
+  let a=N-winPts(pts).length,b=N-1,raf=0,ch=null;
+  const z=ZM[key];if(z){const i=pts.findIndex(p=>p.ts>=z.a);let j=N-1;while(j>0&&pts[j].ts>z.b)j--;if(i>=0&&j-i+1>=min){a=i;b=j}else delete ZM[key]}
+  const day=t=>{const d=new Date(t);return`${WDL[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`};
+  function show(){raf=0;const man=!!ZM[key],sl=pts.slice(a,b+1);
+    // finestra che comincia dentro un buco di Webtic: la linea rossa parte dall'ultimo valore noto
+    if(sl[0].err){let k=a;while(k>=0&&pts[k].err)k--;if(k>=0)sl[0]={...sl[0],prev:pts[k]}}
+    ch=paint(sl,man);box.classList.toggle('zoomed',man);
+    const w=Math.max((b-a+1)/N*100,6);thumb.style.width=w+'%';thumb.style.left=(N>b-a+1?a/(N-(b-a+1)):0)*(100-w)+'%';
+    const dis=(k,v)=>box.querySelector(`[data-z=${k}]`).disabled=v;dis('in',b-a+1<=min);dis('out',b-a+1>=N);dis('left',a<=0);dis('right',b>=N-1);
+    const d0=day(sl[0].ts),d1=day(sl[sl.length-1].ts);box.querySelector('.zinfo').textContent=(d0===d1?d0:d0+' – '+d1)+(man?' · scala verticale adattata':'');
+    if(man)box.closest('.dwrap,.card').querySelectorAll('[data-w].on').forEach(x=>x.classList.remove('on'))}
+  function set(i,n){n=Math.round(Math.min(Math.max(n,min),N));i=Math.round(Math.min(Math.max(i,0),N-n));if(i===a&&i+n-1===b)return;
+    a=i;b=i+n-1;ZM[key]={a:pts[a].ts,b:pts[b].ts};if(!raf)raf=requestAnimationFrame(show)}
+  // f<1 ingrandisce; c = punto fisso (0 = sinistra, 1 = destra)
+  const zoom=(f,c)=>{const n=b-a+1,m=Math.min(Math.max(f<1?Math.floor(n*f):Math.ceil(n*f),min),N);set(a+(n-m)*c,m)};
+  const area=()=>ch.chartArea,frac=x=>{const r=el.getBoundingClientRect(),A=area();return Math.min(Math.max((x-r.left-A.left)/(A.right-A.left),0),1)};
+  box.querySelectorAll('[data-z]').forEach(x=>x.onclick=()=>{const n=b-a+1,k=x.dataset.z;
+    if(k==='in'||k==='out')zoom(k==='in'?.5:2,b===N-1?1:a===0?0:.5);else set(a+(k==='left'?-1:1)*Math.max(1,Math.round(n/2)),n)});
+  el.ondblclick=e=>zoom(.4,frac(e.clientX));
+  el.onwheel=e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(e.deltaY<0?.85:1/.85,frac(e.clientX))}
+    else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&b-a+1<N){e.preventDefault();const s=(el._w=(el._w||0)+e.deltaX/((area().right-area().left)/(b-a+1)));if(Math.abs(s)>=1){el._w=s-Math.trunc(s);set(a+Math.trunc(s),b-a+1)}}};
+  const P=new Map();let g=null;
+  const begin=()=>{const v=[...P.values()];g=v.length===2?{d:Math.max(Math.abs(v[0]-v[1]),20),n:b-a+1,at:a+(b-a)*frac((v[0]+v[1])/2),c:frac((v[0]+v[1])/2)}:v.length===1?{x:v[0],a}:null};
+  el.onpointerdown=e=>{if(e.button)return;P.set(e.pointerId,e.clientX);begin()};
+  el.onpointermove=e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,e.clientX);const v=[...P.values()],n=b-a+1;
+    if(v.length===2&&g.d){const m=Math.min(Math.max(g.n*g.d/Math.max(Math.abs(v[0]-v[1]),20),min),N);set(g.at-(m-1)*g.c,m)}
+    else if(v.length===1&&g){const dx=e.clientX-g.x;if(!g.on&&Math.abs(dx)<6)return;if(!g.on){g.on=1;el.classList.add('drag');try{el.setPointerCapture(e.pointerId)}catch(x){}}set(g.a-dx/((area().right-area().left)/n),n)}};
+  el.onpointerup=el.onpointercancel=el.onpointerleave=e=>{if(e.type==='pointerleave'&&el.hasPointerCapture?.(e.pointerId))return;P.delete(e.pointerId);el.classList.remove('drag');begin()};
+  let t=null;const free=()=>track.clientWidth-thumb.offsetWidth;
+  track.onpointerdown=e=>{if(b-a+1>=N)return;const r=thumb.getBoundingClientRect(),n=b-a+1;track.setPointerCapture(e.pointerId);
+    if(e.clientX<r.left||e.clientX>r.right)set((e.clientX-track.getBoundingClientRect().left-r.width/2)/Math.max(free(),1)*(N-n),n);t={x:e.clientX,a}};
+  track.onpointermove=e=>{if(t)set(t.a+(e.clientX-t.x)/Math.max(free(),1)*(N-(b-a+1)),b-a+1)};
+  track.onpointerup=track.onpointercancel=()=>t=null;
+  show()}
+function lineChart(canvas,pts,{title,pct,events=[],evmode='names',zoom}={}){
+  const css=getComputedStyle(document.documentElement),acc=css.getPropertyValue('--acc'),mut=css.getPropertyValue('--mut');
+  // asse x: una sola etichetta per giorno (sul primo punto del giorno), mai ripetuta; se i giorni non entrano si ruotano, poi se ne salta qualcuno
+  const dk=pts.map(r=>{const d=new Date(r.ts);return d.getFullYear()*10000+d.getMonth()*100+d.getDate()}),first=dk.map((k,i)=>i===0||k!==dk[i-1]);
+  const ndays=Math.max(first.filter(Boolean).length,1),perDay=((canvas.parentElement?.clientWidth||canvas.clientWidth||600)-50)/ndays;
+  const longLab=perDay>=66,rot0=perDay>=44?0:90,step=perDay>=14?1:Math.ceil(14/perDay);
+  const hourly=((canvas.parentElement?.clientWidth||600)-60)/Math.max(pts.length-1,1)>=44; // abbastanza spazio: ora di ogni scansione
+  const hhmm=t=>{const d=new Date(t);return`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  let nd=-1;const tickTxt=pts.map((r,i)=>{if(hourly){const d=new Date(r.ts);return first[i]?[hhmm(r.ts),`${WDL[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`]:hhmm(r.ts)}if(!first[i])return'';nd++;if(nd%step)return'';const d=new Date(r.ts);return longLab?`${WDL[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`:`${d.getDate()} ${MES[d.getMonth()]}`});
+  const sold=pts.map(r=>r.err?null:pct?Math.round(r.sold/Math.max(r.cap,1)*1000)/10:r.sold),sfx=pct?'%':'';
+  // con lo zoom la scala verticale si stringe sui valori visibili (e la capienza esce dal grafico), altrimenti pochi posti in piu' non si vedrebbero
+  const vs=sold.filter(v=>v!=null).concat(pts[0].prev&&!pct?[pts[0].prev.sold]:[]),lo=Math.min(...vs),hi=Math.max(...vs),pad=Math.max((hi-lo)*.15,2),fit=zoom&&vs.length>0;
+  const yr=fit?{min:Math.max(0,Math.floor(lo-pad)),max:pct?Math.min(100,Math.ceil(hi+pad)):Math.ceil(hi+pad)}:{beginAtZero:true,...(pct?{max:100}:{})};
+  const ds=[{label:pct?'Riempimento %':'Posti',data:sold,borderColor:acc,backgroundColor:acc+'33',fill:true,tension:.2,pointRadius:3}];
+  if(!pct&&!fit)ds.push({label:'Capienza',data:pts.map(r=>r.capLine??r.cap),borderColor:mut,borderDash:[6,4],pointRadius:0});
+  // scansioni in cui Webtic non ha risposto: linea rossa continua e piatta (non sappiamo quando sono avvenute le vendite), dall'ultimo valore noto alla ripresa
+  const bad=css.getPropertyValue('--bad'),gaps=[];
+  if(pts.some(r=>r.err)){const red=pts.map(()=>null);
+    for(let i=0;i<pts.length;i++){if(!pts[i].err)continue;let a=i-1,b=i;while(b<pts.length&&pts[b].err)b++;
+      const pv=pts[0].prev,va=a>=0?sold[a]:pv?(pct?Math.round(pv.sold/Math.max(pv.cap,1)*1000)/10:pv.sold):null;for(let k=Math.max(a,0);k<=Math.min(b,pts.length-1);k++)red[k]=va;gaps.push({a,b,n:b-i});i=b-1}
+    ds.push({label:'Webtic non ha risposto',data:red,borderColor:bad,borderWidth:3,pointRadius:0,pointHoverRadius:0,fill:false,spanGaps:false,tension:0})}
+  return new Chart(canvas,{type:'line',data:{labels:pts.map(r=>{const d=new Date(r.ts);return[`${WDL[d.getDay()]} ${d.getDate()} ${MES[d.getMonth()]}`,`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`]}),datasets:ds},
+    plugins:[{id:'eventi',afterDatasetsDraw(c){ // linee tratteggiate: altri eventi nello stesso spazio, posizionati nel tempo tra due scansioni
+      const m=c.getDatasetMeta(0),T=pts.map(r=>+new Date(r.ts)),ctx=c.ctx,a=c.chartArea;if(m.data.length<2)return;
+      ctx.save();ctx.strokeStyle=mut;ctx.fillStyle=mut;ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.font='11px system-ui,sans-serif';ctx.textBaseline='top';
+      let n=0;events.forEach((ev,k)=>{if(ev.t<T[0]||ev.t>T[T.length-1])return;
+        let i=0;while(i<T.length-2&&ev.t>T[i+1])i++;
+        const f=T[i+1]>T[i]?(ev.t-T[i])/(T[i+1]-T[i]):0,x=m.data[i].x+(m.data[i+1].x-m.data[i].x)*f;
+        ctx.beginPath();ctx.moveTo(x,a.top);ctx.lineTo(x,a.bottom);ctx.stroke();
+        if(evmode==='numbers'){ctx.setLineDash([]);ctx.beginPath();ctx.arc(x,a.top+7,7,0,7);ctx.fill();ctx.fillStyle=css.getPropertyValue('--card');ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 9px system-ui,sans-serif';ctx.fillText(String(k+1),x,a.top+7.5);ctx.fillStyle=mut;ctx.textBaseline='top';ctx.font='11px system-ui,sans-serif'}
+        else{const txt=ev.label.length>24?ev.label.slice(0,23)+'…':ev.label,w=ctx.measureText(txt).width,left=x+4+w>a.right;
+          ctx.textAlign=left?'right':'left';ctx.fillText(txt,left?x-4:x+4,a.top+2+(n++%3)*13)}});
+      ctx.restore()}},{id:'valori',afterDatasetsDraw(c){ // valore sopra la linea blu a ogni variazione
+      const d0=c.data.datasets[0],m=c.getDatasetMeta(0),ctx=c.ctx;let lastX=-1e9;
+      ctx.save();ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle=acc;
+      d0.data.forEach((v,i)=>{if(v==null||(i>0&&v===d0.data[i-1]))return;const pt=m.data[i];if(!pt||pt.x-lastX<22)return;const dv=hourly&&!pct&&i>0&&d0.data[i-1]!=null?v-d0.data[i-1]:0;ctx.fillText(v+sfx+(dv?` (${dv>0?'+':'−'}${Math.abs(dv)})`:''),pt.x,pt.y-7);lastX=pt.x});
+      const ci=c.data.datasets.findIndex(d=>d.label==='Capienza'),cd=c.data.datasets[ci];if(cd){const cm=c.getDatasetMeta(ci),pt=cm.data[cm.data.length-1]; // valore della capienza sulla linea tratteggiata (a destra)
+        if(pt){ctx.fillStyle=mut;ctx.textAlign='right';ctx.fillText(String(cd.data[cd.data.length-1]),pt.x,pt.y-5)}}
+      const ri=c.data.datasets.findIndex(d=>d.label==='Webtic non ha risposto'); // etichetta sopra i buchi lunghi (3+ scansioni)
+      if(ri>=0){const rm=c.getDatasetMeta(ri),A=c.chartArea;ctx.fillStyle=bad;ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+        // testo su tre righe, centrato sopra la linea rossa: durata (dall'ultimo dato all'ultima scansione fallita o alla ripresa) e numero di scansioni
+        const dur=h=>{if(h<48)return`${Math.round(h)} h`;const g=Math.floor(h/24),r=Math.round(h%24);return r?`${g} g ${r} h`:`${g} g`};
+        gaps.filter(g=>g.n>=3&&g.a>=0).forEach(g=>{const i1=Math.min(g.b,pts.length-1),p0=rm.data[g.a],p1=rm.data[i1];if(!p0||!p1)return;
+          const going=g.b>=pts.length,h=(new Date(pts[i1].ts)-new Date(pts[g.a].ts))/36e5;
+          const L=['⚠ Webtic senza risposta',going?`da ${dur(h)} (in corso)`:`per ${dur(h)}`,`${g.n} scansioni`],w=Math.max(...L.map(t=>ctx.measureText(t).width));
+          const x=Math.min(Math.max((p0.x+p1.x)/2,A.left+w/2+2),A.right-w/2-2),y0=Math.max(Math.min(p0.y,p1.y)-20,A.top+40);
+          L.forEach((t,k)=>ctx.fillText(t,x,y0-(L.length-1-k)*13))})}
+      ctx.restore()}}],
+    options:{layout:{padding:{top:18,right:hourly?30:8}},animation:false,maintainAspectRatio:false,scales:{y:{...yr,ticks:{color:mut,...(fit?{precision:0}:{})}},x:{ticks:{color:mut,autoSkip:false,minRotation:hourly?0:rot0,maxRotation:hourly?0:rot0,callback:(v,i)=>tickTxt[i]},grid:{color:c=>first[c.index]?'rgba(128,128,128,.22)':'transparent'}}},
+      plugins:{legend:{labels:{color:css.getPropertyValue('--ink')}},title:{display:!!title,text:title,color:css.getPropertyValue('--ink')}}}})}
+// altri eventi già avvenuti nello stesso spazio (stessa sala), per vedere se una serata muove le vendite
+function eventsOf(pred,exceptId){const now=Date.now();return perfs.filter(q=>pred(q)&&q.performance_id!==exceptId&&+new Date(q.start)<=now).map(q=>({t:+new Date(q.start),label:q.title}))}
+// pannello sotto la riga cliccata: andamento del singolo spettacolo
+function syncDetail(){
+  rows.querySelectorAll('tr.detail').forEach(r=>r.remove());rows.querySelectorAll('tr.open').forEach(r=>r.classList.remove('open'));
+  dchart?.destroy();dchart=null;if(openId==null)return;
+  const tr=[...rows.querySelectorAll('tr[data-id]')].find(t=>t.dataset.id===openId),p=perfs.find(x=>x.performance_id===openId);
+  if(!tr||!p){openId=null;return}
+  tr.classList.add('open');const d=document.createElement('tr');d.className='detail';
+  d.innerHTML=`<td colspan="8"><div class="dwrap"><div class="aggtools">${winHtml()}</div><div class="dz">${zHtml()}</div><ol class="ev"></ol></div></td>`;tr.after(d);
+  // la tabella può essere più larga dell'area visibile (scorre in orizzontale): il grafico prende la larghezza visibile e resta ancorato a sinistra
+  d.querySelector('.dwrap').style.width=Math.max(rows.closest('.tablewrap').clientWidth-24,200)+'px';
+  const evAll=eventsOf(q=>q.skey===p.skey,p.performance_id);
+  zoomable(d.querySelector('.dz'),p.performance_id,seriesOf(p),(pts,zoom)=>{dchart?.destroy();const{evs,evmode}=evPrep(pts,evAll);
+    d.querySelector('.ev').innerHTML=evList(evs,evmode);
+    return dchart=lineChart(d.querySelector('canvas'),pts,{title:`${p.title} — ${fmtD(p.start)}`,events:evs,evmode,zoom})})}
+// andamento complessivo degli spettacoli che passano i filtri (un concluso mantiene l'ultimo valore; uno spettacolo non ancora nei dati ha il suo primo valore osservato; capienza costante)
+function drawAgg(){
+  chart?.destroy();chart=null;const list=shownRows||[];
+  document.querySelectorAll('.aggtools .btn[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===aggMode));aggWin.innerHTML=winHtml();
+  aggInfo.textContent=list.length?`${list.length} ${list.length==1?'spettacolo':'spettacoli'} con i filtri attivi`:'';
+  aggNote.textContent=list.length?'Capienza = posti di tutti gli spettacoli filtrati, costante nel tempo. Per uno spettacolo comparso nei dati più tardi, prima della prima rilevazione si assume lo stesso valore della prima volta in cui lo abbiamo visto.':emptyMsg();
+  aggZ.style.display=list.length?'':'none';aggNote.style.fontWeight=list.length?'':'600'; // niente riquadro vuoto: resta solo il messaggio
+  if(!list.length)return;
+  const t0=list.reduce((m,p)=>p.h[0].ts<m?p.h[0].ts:m,'9999'),ts=SCANS.filter(t=>t>=t0&&list.some(p=>p.h.some(r=>r.ts===t)||(t>=p.h[0].ts&&+new Date(t)<=+new Date(p.start)&&isErr(p,t)))),idx=list.map(()=>-1),pts=[];
+  const capLine=list.reduce((a,p)=>{const r=p.h[p.h.length-1];return a+r.total-r.blocked},0); // tetto fisso: posti di tutti gli spettacoli filtrati
+  ts.forEach(t=>{let sold=0,cap=0;list.forEach((p,i)=>{while(idx[i]+1<p.h.length&&p.h[idx[i]+1].ts<=t)idx[i]++;const r=p.h[Math.max(idx[i],0)];sold+=r.sold;cap+=r.total-r.blocked});const err=list.some(p=>t>=p.h[0].ts&&+new Date(t)<=+new Date(p.start)&&isErr(p,t));pts.push(err?{ts:t,err:1,cap,capLine}:{ts:t,sold,cap,capLine})}); // una scansione in cui manca anche solo un teatro filtrato è segnata in rosso; prima della prima rilevazione di uno spettacolo si assume il suo primo valore: capienza costante, niente salti all'ingresso
+  const evAll=fspace.value?eventsOf(q=>q.space===fspace.value):[],note=aggNote.textContent;
+  zoomable(aggZ,'agg',pts,(wp,zoom)=>{chart?.destroy();const{evs,evmode}=evPrep(wp,evAll);
+    aggNote.textContent=note+(evs.length?' Le linee tratteggiate sono eventi già avvenuti in questo spazio.':'');
+    aggEv.innerHTML=evList(evs,evmode);
+    return chart=lineChart(chartEl,wp,{pct:aggMode==='p',events:evs,evmode,zoom})})}
+function draw(){drawAgg();syncDetail()}
+const aggZ=document.getElementById('aggZ');aggZ.innerHTML=zHtml();const chartEl=aggZ.querySelector('canvas'),aggInfo=document.getElementById('aggInfo'),aggNote=document.getElementById('aggNote'),aggEv=document.getElementById('aggEv'),aggWin=document.getElementById('aggWin');
+const ageline=document.getElementById('ageline');
+const themeInit=()=>{themeBtn.textContent=document.documentElement.dataset.theme==='dark'?'☀ Tema chiaro':'☾ Tema scuro'};
+const fpast=document.getElementById('fpast'),fpastB=document.getElementById('fpastB');fpastB.onclick=()=>{fpast.checked=!fpast.checked;render()};
+// menu a ingranaggio: si chiude toccando fuori, con Esc o dopo un download
+document.addEventListener('click',e=>document.querySelectorAll('.opt[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('.optp .btn'))d.open=false}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.opt[open]').forEach(d=>{d.open=false;d.querySelector('summary').focus()})});
+const [kpis,thead,rows,upd,soglieBox,fq,fspace,fper,fcount,freset,fexp,fhist,fstato,fcat,promoBtn,themeBtn]=['kpis','thead','rows','upd','soglieBox','fq','fspace','fper','fcount','freset','fexp','fhist','fstato','fcat','promoBtn','themeBtn'].map(id=>document.getElementById(id));
+
+// Dati cifrati: in produzione la pagina contiene solo data.enc.json (AES-GCM, chiave derivata dalla password con PBKDF2).
+// In locale, senza quel file, legge i file in chiaro (docs/data/snapshots.csv e docs/soglie.json).
+const b64=b=>{let s='';new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function gunzip(buf){return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
+async function keyFromPassword(pw,enc){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:enc.iter,salt:unb64(enc.salt)},k,{name:'AES-GCM',length:256},true,['decrypt'])}
+async function decryptData(key,enc){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(enc.iv)},key,unb64(enc.ct));
+  return JSON.parse(new TextDecoder().decode(await gunzip(pt)))}
+async function plainData(){
+  const soglieJ=await fetch('soglie.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const catJ=await fetch('categorie.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const r=await fetch('data/snapshots.csv',{cache:'no-store'});if(!r.ok)throw new Error('dati non disponibili');
+  const affJ=await fetch('affidati.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const posJ=await fetch('data/posti.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const js=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null),mapJ=await js('data/mappe.json'),verJ=await js('versioni.json');
+  const errT=await fetch('data/errori.csv',{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'');
+  return{csv:await r.text(),soglie:soglieJ,categorie:catJ,affidati:affJ,posti:posJ,mappe:mapJ,versioni:verJ,errori:errT}}
+let started=false;
+function unlock(D){if(started)return;started=true;document.body.classList.remove('locked');start(D)}
+function start(D){
+Promise.resolve(D).then(D=>{soglie=D.soglie||soglie;CATS=D.categorie?.spettacoli||{};renderSoglie();const t=D.csv;
+  const all=parseCSV(t),real=all;AFF=D.affidati?.repliche||{};AFFS=D.posti?.affidati||{};POSTI=D.posti||{};MAPPE=D.mappe||{};VERS=D.versioni||[];if(VERS.length){const x=document.getElementById('verBtn');x.hidden=false;x.onclick=openLog}GRP={};(D.posti?.gruppi||[]).forEach(g=>(GRP[g.k]??=[]).push(g));
+  all.forEach(r=>{const n=Math.min(affN(r),r.sold-r.blk);if(n>0){r.aff=n;r.sold-=n}});
+  build(all);allRows=all;
+  const errs=D.errori?parseCSV(D.errori):[];ERRS=new Set(errs.map(e=>e.ts+'|'+e.local_id+'|'+e.oggetto));SCANS=[...new Set(all.map(r=>r.ts).concat(errs.map(e=>e.ts)))].sort();renderVerifica();
+  const last=real.reduce((m,r)=>r.ts>m?r.ts:m,'');
+  lastTs=last;renderAge();setInterval(renderAge,60000);
+  upd.textContent='Ultimo aggiornamento: '+new Date(last).toLocaleString('it-IT')+' · '+new Set(real.map(r=>day(r.ts))).size+' giorni di storico';
+  const up=[...perfs].sort((a,b)=>a.start<b.start?-1:1);
+  [...new Set(up.map(p=>p.space))].sort().forEach(s=>fspace.add(new Option(s,s)));
+  [fq,fspace,fper,fstato,fcat,fpast].forEach(el=>el.addEventListener(el===fq?'input':'change',render));
+  restoreFilters();
+  buildMirror();
+  themeInit();
+  themeBtn.onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark',true);
+  applyPromo();promoBtn.onclick=()=>{promoOn=!promoOn;try{localStorage.setItem('aida_promo',promoOn?'1':'0')}catch(e){}applyPromo();render()};
+  fexp.onclick=exportTable;fhist.onclick=exportHistory;
+  freset.onclick=()=>{fq.value='';fspace.value='';fper.value='0';fstato.value='';fcat.value='';render()};
+  document.querySelectorAll('.aggtools .btn[data-m]').forEach(b=>b.onclick=()=>{aggMode=b.dataset.m;saveFilters();drawAgg()});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;chartWin=+b.dataset.w;Object.keys(ZM).forEach(k=>delete ZM[k]);saveFilters();draw()});
+  applyStat();
+  render();
+}).catch(e=>upd.innerHTML='<span class="err">Errore dati: '+e.message+'</span>');
+}
+(async()=>{
+  const form=document.getElementById('gateForm'),err=document.getElementById('gateErr');
+  let enc=null;try{const r=await fetch('data.enc.json',{cache:'no-store'});if(r.ok)enc=await r.json()}catch(e){}
+  if(!enc){try{unlock(await plainData())}catch(e){form.style.visibility='visible';form.querySelector('input[type=password]').style.display='none';err.textContent='Dati non disponibili'}return}
+  try{const saved=localStorage.getItem('aida_key');
+    if(saved){unlock(await decryptData(await crypto.subtle.importKey('raw',unb64(saved),'AES-GCM',true,['decrypt']),enc));return}}
+  catch(e){try{localStorage.removeItem('aida_key')}catch(x){}}
+  form.style.visibility='visible';document.getElementById('gatePw').focus();
+  form.addEventListener('submit',async e=>{e.preventDefault();err.textContent='Verifica…';
+    try{const key=await keyFromPassword(document.getElementById('gatePw').value,enc),D=await decryptData(key,enc);
+      try{if(document.getElementById('gateKeep').checked)localStorage.setItem('aida_key',b64(await crypto.subtle.exportKey('raw',key)))}catch(x){}
+      err.textContent='';unlock(D)}
+    catch(x){err.textContent=x&&x.name==='OperationError'?'Password errata':'Errore: '+(x&&x.message||x);document.getElementById('gatePw').select()}});
+})();
+</script>
+</body>
+</html>
